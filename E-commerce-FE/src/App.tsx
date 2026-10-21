@@ -1,0 +1,293 @@
+import React from "react";
+import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
+import { ThemeProvider } from "@mui/material/styles";
+import { CssBaseline } from "@mui/material";
+import { ConfigProvider } from "antd";
+import { Toaster } from "react-hot-toast";
+import { theme } from "./theme/theme";
+import { antdTheme } from "./theme/antdTheme";
+import { colors } from "./theme/tokens";
+import { AuthProvider, useAuth } from "./contexts/AuthContext";
+import { CartProvider } from "./contexts/CartContext";
+import HomePage from "./pages/user/HomePage";
+import ProductDetailPage from "./pages/user/ProductDetailPage";
+import LoginPage from "./pages/auth/LoginPage";
+import RegisterPage from "./pages/auth/RegisterPage";
+import ForgotPasswordPage from "./pages/auth/ForgotPasswordPage";
+import CartPage from "./pages/user/CartPage";
+import CheckoutPage from "./pages/user/CheckoutPage";
+import OrderSuccessPage from "./pages/user/OrderSuccessPage";
+import OrderFailedPage from "./pages/user/OrderFailedPage";
+import OrdersPage from "./pages/user/OrdersPage";
+import ProfilePage from "./pages/user/ProfilePage";
+import UpdateProfilePage from "./pages/user/UpdateProfilePage";
+import AddressPage from "./pages/user/AddressPage";
+import AdminDashboard from "./pages/admin/AdminDashboard";
+import AdminUsersPage from "./pages/admin/AdminUsersPage";
+import AdminLaptopsPage from "./pages/admin/AdminLaptopsPage";
+import AdminProductsPage from "./pages/admin/AdminProductsPage";
+import AdminOrdersPage from "./pages/admin/AdminOrdersPage";
+import AdminBannersPage from "./pages/admin/AdminBannersPage";
+import AdminCategoriesPage from "./pages/admin/AdminCategoriesPage";
+import AdminBrandsPage from "./pages/admin/AdminBrandsPage";
+import AdminStoreLocationsPage from "./pages/admin/AdminStoreLocationsPage";
+import AdminCouponsPage from "./pages/admin/AdminCouponsPage";
+import AdminReviewsPage from "./pages/admin/AdminReviewsPage";
+import MyReviewsPage from "./pages/user/MyReviewsPage";
+
+interface ProtectedRouteProps {
+	children: React.ReactNode;
+	adminOnly?: boolean;
+}
+
+const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, adminOnly = false }) => {
+	const { user, loading } = useAuth();
+
+	if (loading) {
+		return <div>Loading...</div>;
+	}
+
+	if (!user) {
+		return <Navigate to="/login" replace />;
+	}
+
+	if (adminOnly && user.role !== "admin") {
+		return <Navigate to="/" replace />;
+	}
+
+	return <>{children}</>;
+};
+
+// Component to handle admin auto-redirect
+const HomeWithRedirect: React.FC = () => {
+	const { user } = useAuth();
+
+	if (user?.role === "admin") {
+		return <Navigate to="/admin" replace />;
+	}
+
+	return <HomePage />;
+};
+
+const App: React.FC = () => {
+	return (
+		<ConfigProvider theme={antdTheme}>
+		<ThemeProvider theme={theme}>
+			<CssBaseline />
+			<AuthProvider>
+				<CartProvider>
+					<Router>
+						<div className="App">
+							<Routes>
+								{/* Public Routes */}
+								<Route index element={<HomeWithRedirect />} />
+								<Route path="/" element={<HomeWithRedirect />} />
+								<Route path="/home" element={<HomeWithRedirect />} />
+								<Route path="/products" element={<HomePage />} />
+								<Route path="/products/:id" element={<ProductDetailPage />} />
+								<Route path="/login" element={<LoginPage />} />
+								<Route path="/register" element={<RegisterPage />} />
+								<Route path="/forgot-password" element={<ForgotPasswordPage />} />
+
+								{/* Protected User Routes */}
+								<Route
+									path="/cart"
+									element={
+										<ProtectedRoute>
+											<CartPage />
+										</ProtectedRoute>
+									}
+								/>
+								<Route
+									path="/checkout"
+									element={
+										<ProtectedRoute>
+											<CheckoutPage />
+										</ProtectedRoute>
+									}
+								/>
+								<Route
+									path="/order-success/:orderNumber"
+									element={
+										<ProtectedRoute>
+											<OrderSuccessPage />
+										</ProtectedRoute>
+									}
+								/>
+								<Route
+									path="/order-failed/:orderNumber"
+									element={
+										<ProtectedRoute>
+											<OrderFailedPage />
+										</ProtectedRoute>
+									}
+								/>
+								<Route
+									path="/orders"
+									element={
+										<ProtectedRoute>
+											<OrdersPage />
+										</ProtectedRoute>
+									}
+								/>
+								<Route
+									path="/profile"
+									element={
+										<ProtectedRoute>
+											<ProfilePage />
+										</ProtectedRoute>
+									}
+								/>
+								<Route
+									path="/profile/edit"
+									element={
+										<ProtectedRoute>
+											<UpdateProfilePage />
+										</ProtectedRoute>
+									}
+								/>
+								<Route
+									path="/addresses"
+									element={
+										<ProtectedRoute>
+											<AddressPage />
+										</ProtectedRoute>
+									}
+								/>
+								<Route
+									path="/my-reviews"
+									element={
+										<ProtectedRoute>
+											<MyReviewsPage />
+										</ProtectedRoute>
+									}
+								/>
+
+								{/* Admin Routes */}
+								<Route
+									path="/admin"
+									element={
+										<ProtectedRoute adminOnly>
+											<AdminDashboard />
+										</ProtectedRoute>
+									}
+								/>
+								<Route
+									path="/admin/users"
+									element={
+										<ProtectedRoute adminOnly>
+											<AdminUsersPage />
+										</ProtectedRoute>
+									}
+								/>
+								<Route
+									path="/admin/laptops"
+									element={
+										<ProtectedRoute adminOnly>
+											<AdminLaptopsPage />
+										</ProtectedRoute>
+									}
+								/>
+								<Route
+									path="/admin/products"
+									element={
+										<ProtectedRoute adminOnly>
+											<AdminProductsPage />
+										</ProtectedRoute>
+									}
+								/>
+								<Route
+									path="/admin/orders"
+									element={
+										<ProtectedRoute adminOnly>
+											<AdminOrdersPage />
+										</ProtectedRoute>
+									}
+								/>
+								<Route
+									path="/admin/banners"
+									element={
+										<ProtectedRoute adminOnly>
+											<AdminBannersPage />
+										</ProtectedRoute>
+									}
+								/>
+								<Route
+									path="/admin/categories"
+									element={
+										<ProtectedRoute adminOnly>
+											<AdminCategoriesPage />
+										</ProtectedRoute>
+									}
+								/>
+								<Route
+									path="/admin/brands"
+									element={
+										<ProtectedRoute adminOnly>
+											<AdminBrandsPage />
+										</ProtectedRoute>
+									}
+								/>
+								<Route
+									path="/admin/store-locations"
+									element={
+										<ProtectedRoute adminOnly>
+											<AdminStoreLocationsPage />
+										</ProtectedRoute>
+									}
+								/>
+								<Route
+									path="/admin/coupons"
+									element={
+										<ProtectedRoute adminOnly>
+											<AdminCouponsPage />
+										</ProtectedRoute>
+									}
+								/>
+								<Route
+									path="/admin/reviews"
+									element={
+										<ProtectedRoute adminOnly>
+											<AdminReviewsPage />
+										</ProtectedRoute>
+									}
+								/>
+
+								{/* Catch all route */}
+								<Route path="*" element={<Navigate to="/" replace />} />
+							</Routes>
+
+							<Toaster
+								position="top-right"
+								toastOptions={{
+									duration: 4000,
+									style: {
+										background: colors.background.paper,
+										color: colors.text.primary,
+									},
+									success: {
+										duration: 3000,
+										style: {
+											background: colors.success.main,
+											color: colors.success.contrastText,
+										},
+									},
+									error: {
+										duration: 4000,
+										style: {
+											background: colors.error.main,
+											color: colors.error.contrastText,
+										},
+									},
+								}}
+							/>
+						</div>
+					</Router>
+				</CartProvider>
+			</AuthProvider>
+		</ThemeProvider>
+		</ConfigProvider>
+	);
+};
+
+export default App;

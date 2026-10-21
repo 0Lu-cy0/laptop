@@ -1,0 +1,16 @@
+services:
+     redis-ecommerce:
+          image: redis:6.2-alpine
+          container_name: redis-ecommerce
+          hostname: redis-ecommerce
+          ports:
+               - "6379:6379"
+          environment:
+               - ALLOW_EMPTY_PASSWORD=yes
+               - REDIS_DISABLE_COMMANDS=FLUSHDB;FLUSHALL
+          networks:
+               - backend
+
+networks:
+     backend:
+          driver: bridge
