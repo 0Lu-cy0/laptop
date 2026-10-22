@@ -272,7 +272,7 @@ const HomePage: React.FC = () => {
 					<BannerCarousel />
 				</HeroSection>
 
-				<FeatureSection id="products-section" style={{ scrollMarginTop: "76px" }}>
+				<FeatureSection>
 					<div style={{ maxWidth: "1400px", margin: "0 auto", padding: "0 24px" }}>
 						<SectionHeader>
 							<motion.div
@@ -378,7 +378,7 @@ const HomePage: React.FC = () => {
 					</div>
 				</FeatureSection>
 
-				<ProductsSection>
+				<ProductsSection id="products-section" style={{ scrollMarginTop: "76px" }}>
 					<div style={{ maxWidth: "1600px", margin: "0 auto", padding: "0 24px" }}>
 						<SectionHeader>
 							<motion.div
