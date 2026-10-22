@@ -20,6 +20,11 @@ const DECISIONS_FILE = path.resolve(
 	process.env.NCKH_DECISION_FILE || "logs/nckh_decisions.jsonl",
 );
 
+const CASCADE_CONFIG_FILE = path.resolve(
+	process.cwd(),
+	"cascade-service/models/cascade_config.json",
+);
+
 interface FlaggedSession {
 	session_id: string;
 	user_id: string | null;
@@ -28,6 +33,14 @@ interface FlaggedSession {
 	level: string | null;
 	endpoint: string | null;
 	ts: string | null;
+}
+
+interface CascadeThresholds {
+	mode: string;
+	t2_low: number | null;
+	t2_high: number | null;
+	t2_high_first: number | null;
+	streak_m: number | null;
 }
 
 const LEVEL_NAME_BY_CODE: Record<string, string> = { "0": "SAFE", "1": "WARN", "2": "BLOCK" };
@@ -62,6 +75,55 @@ function writeAuditLine(obj: Record<string, unknown>): void {
 	}
 }
 
+function backfillScoresFromDecisions(sessions: FlaggedSession[]): void {
+	const need = new Map<string, FlaggedSession>();
+	for (const s of sessions) {
+		if (s.s1 === null || s.s2 === null) need.set(s.session_id, s);
+	}
+	if (need.size === 0) return;
+	for (const line of readLastLines(DECISIONS_FILE, 2000).reverse()) {
+		if (need.size === 0) break;
+		try {
+			const d = JSON.parse(line);
+			const target = d && d.session_id ? need.get(String(d.session_id)) : undefined;
+			if (!target) continue;
+			if (d.s1 != null && d.s2 != null) {
+				const s1 = Number(d.s1);
+				const s2 = Number(d.s2);
+				if (Number.isFinite(s1) && Number.isFinite(s2)) {
+					target.s1 = s1;
+					target.s2 = s2;
+					need.delete(target.session_id);
+				}
+			}
+		} catch {
+		}
+	}
+}
+
+async function getCascadeThresholds(): Promise<CascadeThresholds | null> {
+	try {
+		const sidecarUrl = (process.env.NCKH_SIDECAR_URL || "http://127.0.0.1:8123").replace(/\/+$/, "");
+		const r = await fetch(`${sidecarUrl}/v1/health`, { signal: AbortSignal.timeout(2000) });
+		if (!r.ok) return null;
+		const health = (await r.json()) as { mode?: unknown };
+		const mode = typeof health?.mode === "string" && health.mode !== "" ? health.mode : null;
+		if (!mode) return null;
+		const cfg = JSON.parse(fs.readFileSync(CASCADE_CONFIG_FILE, "utf8"));
+		const th = cfg?.thresholds?.[mode];
+		if (!th || typeof th !== "object") return null;
+		const num = (v: unknown): number | null =>
+			typeof v === "number" && Number.isFinite(v) ? v : null;
+		const t2_low = num(th.t2_low);
+		const t2_high = num(th.t2_high);
+		const streak_m = num(th.M);
+		if (t2_low === null || t2_high === null || streak_m === null) return null;
+		return { mode, t2_low, t2_high, t2_high_first: num(th.t2_high_first), streak_m };
+	} catch {
+		return null;
+	}
+}
+
 async function listFlagged(): Promise<{ sessions: FlaggedSession[]; fallback: boolean }> {
 	const redis = RedisConfig.getInstance();
 	try {
@@ -79,6 +141,7 @@ async function listFlagged(): Promise<{ sessions: FlaggedSession[]; fallback: bo
 				ts: h.ts || null,
 			});
 		}
+		backfillScoresFromDecisions(sessions);
 		return { sessions, fallback: false };
 	} catch (err) {
 		console.error("[nckh] /flagged redis failed, fallback to JSONL:", (err as Error)?.message);
@@ -109,10 +172,15 @@ async function listFlagged(): Promise<{ sessions: FlaggedSession[]; fallback: bo
 router.get(
 	"/flagged",
 	asyncHandler(async (_req: Request, res: Response) => {
-		const { sessions, fallback } = await listFlagged();
+		const [{ sessions, fallback }, thresholds] = await Promise.all([
+			listFlagged(),
+			getCascadeThresholds(),
+		]);
 		return res
 			.status(200)
-			.json(ApiResponse.success({ sessions, fallback }, "Flagged sessions retrieved"));
+			.json(
+				ApiResponse.success({ sessions, fallback, thresholds }, "Flagged sessions retrieved"),
+			);
 	}),
 );
 

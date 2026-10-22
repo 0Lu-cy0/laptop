@@ -63,6 +63,17 @@ const levelChipColor = (level?: string): "success" | "warning" | "error" | "defa
 const formatScore = (v: number | null | undefined): string =>
 	typeof v === "number" && Number.isFinite(v) ? v.toFixed(4) : "—";
 
+interface CascadeThresholds {
+	mode: string;
+	t2_low: number | null;
+	t2_high: number | null;
+	t2_high_first: number | null;
+	streak_m: number | null;
+}
+
+const formatThreshold = (v: number | null | undefined): string =>
+	typeof v === "number" && Number.isFinite(v) ? v.toFixed(2) : "—";
+
 const formatTime = (ts?: string): string => {
 	if (!ts) return "—";
 	const d = new Date(ts);
@@ -74,6 +85,7 @@ const truncateId = (id: string, n = 12): string =>
 
 const AdminSecurityPage: React.FC = () => {
 	const [flagged, setFlagged] = useState<FlaggedSession[]>([]);
+	const [thresholds, setThresholds] = useState<CascadeThresholds | null>(null);
 	const [latestDecision, setLatestDecision] = useState<DecisionRow | null>(null);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
@@ -100,6 +112,12 @@ const AdminSecurityPage: React.FC = () => {
 			const { sessions, fallback } = parseFlaggedPayload(flaggedPayload);
 			setFlagged(sessions);
 			setFallbackFromLog(fallback);
+			const rawThresholds = (flaggedPayload as Record<string, unknown>)?.thresholds;
+			setThresholds(
+				rawThresholds && typeof rawThresholds === "object"
+					? (rawThresholds as CascadeThresholds)
+					: null,
+			);
 
 			const decisionsPayload = decisionsRes.data?.data ?? decisionsRes.data;
 			const decisions = parseDecisionsPayload(decisionsPayload);
@@ -162,6 +180,13 @@ const AdminSecurityPage: React.FC = () => {
 	};
 
 	const latestLevel = (latestDecision?.level || latestDecision?.decision || "").toUpperCase();
+
+	const thresholdsText = thresholds
+		? `Tham chiếu ngưỡng (mode ${thresholds.mode}): s2 ≥ ${formatThreshold(thresholds.t2_high)} → BLOCK · ${formatThreshold(thresholds.t2_low)} ≤ s2 < ${formatThreshold(thresholds.t2_high)} → WARN · ${thresholds.streak_m ?? "—"} cửa sổ WARN liên tiếp → BLOCK` +
+			(thresholds.t2_high_first !== null && thresholds.t2_high_first !== undefined
+				? ` · cửa sổ đầu: BLOCK khi s2 ≥ ${formatThreshold(thresholds.t2_high_first)}`
+				: "")
+		: null;
 
 	return (
 		<AdminLayout>
@@ -318,6 +343,11 @@ const AdminSecurityPage: React.FC = () => {
 						<Typography variant="subtitle1" sx={{ fontWeight: tokens.typography.fontWeight.semiBold, color: tokens.colors.text.primary, mb: 1.5 }}>
 							Phiên bị gắn cờ step-up
 						</Typography>
+						{thresholdsText && (
+							<Typography variant="body2" sx={{ color: tokens.colors.text.secondary, mb: 1.5 }}>
+								{thresholdsText}
+							</Typography>
+						)}
 						{loading ? (
 							<Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
 								<CircularProgress />

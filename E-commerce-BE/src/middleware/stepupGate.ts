@@ -24,10 +24,14 @@ export async function setStepupFlag(
 	detail: Record<string, string>,
 ): Promise<void> {
 	const redis = RedisConfig.getInstance();
+	const cleanedDetail: Record<string, string> = {};
+	for (const [key, value] of Object.entries(detail)) {
+		if (value !== "") cleanedDetail[key] = value;
+	}
 	const pipeline = redis.pipeline();
 	pipeline.set(stepupFlagKey(userId), sessionId, "EX", STEPUP_FLAG_TTL_SEC);
 	pipeline.sadd(flaggedSessionsKey(), sessionId);
-	pipeline.hset(flaggedDetailKey(sessionId), detail);
+	pipeline.hset(flaggedDetailKey(sessionId), cleanedDetail);
 	pipeline.expire(flaggedDetailKey(sessionId), STEPUP_FLAG_TTL_SEC);
 	pipeline.sadd(userSessionsKey(userId), sessionId);
 	pipeline.expire(userSessionsKey(userId), STEPUP_FLAG_TTL_SEC);
