@@ -4,7 +4,6 @@ import ShoppingCartIcon from "@mui/icons-material/ShoppingCart";
 import PersonIcon from "@mui/icons-material/Person";
 import LogoutIcon from "@mui/icons-material/Logout";
 import HomeIcon from "@mui/icons-material/Home";
-import NotificationsIcon from "@mui/icons-material/Notifications";
 import SettingsIcon from "@mui/icons-material/Settings";
 import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
 import ShoppingBagIcon from "@mui/icons-material/ShoppingBag";
@@ -12,6 +11,8 @@ import StarIcon from "@mui/icons-material/Star";
 import { motion, useReducedMotion } from "framer-motion";
 import { useAuth } from "../../contexts/AuthContext";
 import { useCart } from "../../contexts/CartContext";
+import { useWishlist } from "../../contexts/WishlistContext";
+import NotificationBell from "./NotificationBell";
 import { useNavigate, useLocation } from "react-router-dom";
 import { categoryService, Category } from "../../services/categoryService";
 import { colors, gradients, shadows, transitions } from "../../theme/tokens";
@@ -26,6 +27,7 @@ interface HeaderProps {
 const Header: React.FC<HeaderProps> = ({ onMenuToggle, showMenuButton }) => {
 	const { user, logout } = useAuth();
 	const { getTotalItems } = useCart();
+	const { count: wishlistCount } = useWishlist();
 	const navigate = useNavigate();
 	const location = useLocation();
 	const [categories, setCategories] = useState<Category[]>([]);
@@ -306,12 +308,13 @@ const Header: React.FC<HeaderProps> = ({ onMenuToggle, showMenuButton }) => {
 						}}
 					>
 						<Space size="small">
+							<Badge count={wishlistCount} size="small" offset={[-4, 4]} className="hide-on-mobile">
 							<Button
 								type="text"
 								aria-label="Danh sách yêu thích"
 								icon={<FavoriteBorderIcon sx={{ fontSize: 18 }} />}
 								onClick={() => navigate("/wishlist")}
-								className="hide-on-mobile hdr-icon-btn"
+								className="hdr-icon-btn"
 								style={{
 									height: "40px",
 									width: "40px",
@@ -321,23 +324,9 @@ const Header: React.FC<HeaderProps> = ({ onMenuToggle, showMenuButton }) => {
 									color: colors.text.secondary,
 								}}
 							/>
-
-							<Badge count={0} size="small" offset={[-4, 4]} className="hide-on-mobile">
-								<Button
-									type="text"
-									aria-label="Thông báo"
-									icon={<NotificationsIcon sx={{ fontSize: 18 }} />}
-									className="hdr-icon-btn"
-									style={{
-										height: "40px",
-										width: "40px",
-										borderRadius: "10px",
-										background: colors.background.default,
-										border: `1px solid ${colors.divider}`,
-										color: colors.text.secondary,
-									}}
-								/>
 							</Badge>
+
+							<NotificationBell />
 
 							<Badge count={getTotalItems()} size="small" offset={[-4, 4]}>
 								<Button

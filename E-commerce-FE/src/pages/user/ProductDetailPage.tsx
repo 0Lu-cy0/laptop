@@ -19,6 +19,7 @@ import {
 } from "@mui/material";
 import {
 	ShoppingCart,
+	Favorite,
 	FavoriteBorder,
 	Share,
 	Add,
@@ -30,6 +31,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import Layout from "../../components/layout/Layout";
 import { useLaptop } from "../../hooks/useLaptops";
 import { useCart } from "../../contexts/CartContext";
+import { useWishlist } from "../../contexts/WishlistContext";
 import { Swiper, SwiperSlide } from "swiper/react";
 import "swiper/css";
 import "swiper/css/pagination";
@@ -98,10 +100,13 @@ const ProductDetailPage: React.FC = () => {
 	const { id } = useParams<{ id: string }>();
 	const { laptop, loading, error } = useLaptop(id);
 	const { addToCart, addToCartAndSelect } = useCart();
+	const { isWished, toggle: toggleWishlist } = useWishlist();
 	const { user } = useAuth();
 	const navigate = useNavigate();
 	const prefersReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
 	const [quantity, setQuantity] = useState(1);
+	const [wishOptimistic, setWishOptimistic] = useState<boolean | null>(null);
+	const [wishBusy, setWishBusy] = useState(false);
 	const [tabValue, setTabValue] = useState(0);
 
 	
@@ -175,6 +180,23 @@ const ProductDetailPage: React.FC = () => {
 			} catch (error) {
 				console.error("Error in buy now:", error);
 			}
+		}
+	};
+
+	const handleToggleWish = async () => {
+		if (!laptop) return;
+		if (!user) {
+			navigate("/login");
+			return;
+		}
+		if (wishBusy) return;
+		setWishBusy(true);
+		setWishOptimistic(!isWished(laptop.id));
+		try {
+			await toggleWishlist(laptop.id);
+		} finally {
+			setWishBusy(false);
+			setWishOptimistic(null);
 		}
 	};
 
@@ -386,6 +408,8 @@ const ProductDetailPage: React.FC = () => {
 		);
 	}
 
+	const wished = wishOptimistic ?? isWished(laptop.id);
+
 	return (
 		<Layout>
 			<Container maxWidth="lg" sx={{ py: 6, minHeight: "calc(100vh - 64px - 200px)" }}>
@@ -572,13 +596,16 @@ const ProductDetailPage: React.FC = () => {
 								</Button>
 								<IconButton
 									size="large"
-									aria-label="Thêm vào yêu thích"
+									aria-label={wished ? "Bỏ khỏi yêu thích" : "Thêm vào yêu thích"}
+									onClick={handleToggleWish}
+									disabled={wishBusy}
 									sx={{
+										color: wished ? "error.main" : undefined,
 										transition: "color var(--transition-fast)",
-										"&:hover": { color: "secondary.main" },
+										"&:hover": { color: wished ? "error.dark" : "secondary.main" },
 									}}
 								>
-									<FavoriteBorder />
+									{wished ? <Favorite /> : <FavoriteBorder />}
 								</IconButton>
 								<IconButton
 									size="large"

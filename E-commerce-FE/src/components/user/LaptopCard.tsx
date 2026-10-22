@@ -1,9 +1,11 @@
-import React from "react";
+import React, { useState } from "react";
 import { Card, Tag, Rate, Button, Space, Typography } from "antd";
 import { motion, useReducedMotion } from "framer-motion";
-import { FavoriteBorder, Visibility, ShoppingCart } from "@mui/icons-material";
+import { Favorite, FavoriteBorder, Visibility, ShoppingCart } from "@mui/icons-material";
 import { Product } from "../../types";
 import { useCart } from "../../contexts/CartContext";
+import { useAuth } from "../../contexts/AuthContext";
+import { useWishlist } from "../../contexts/WishlistContext";
 import { useNavigate } from "react-router-dom";
 import styled from "@emotion/styled";
 import { tokens } from "../../theme/tokens";
@@ -148,8 +150,13 @@ interface LaptopCardProps {
 
 const LaptopCard: React.FC<LaptopCardProps> = ({ laptop, onViewDetail }) => {
 	const { addToCart } = useCart();
+	const { user } = useAuth();
+	const { isWished, toggle } = useWishlist();
 	const navigate = useNavigate();
 	const shouldReduceMotion = useReducedMotion();
+	const [wishOptimistic, setWishOptimistic] = useState<boolean | null>(null);
+	const [wishBusy, setWishBusy] = useState(false);
+	const wished = wishOptimistic ?? isWished(laptop.id);
 
 	const formatPrice = (price: string | number) => {
 		const numPrice = typeof price === "string" ? parseFloat(price) : price;
@@ -162,6 +169,23 @@ const LaptopCard: React.FC<LaptopCardProps> = ({ laptop, onViewDetail }) => {
 	const handleAddToCart = async (e: React.MouseEvent) => {
 		e.stopPropagation();
 		await addToCart(laptop.id, 1);
+	};
+
+	const handleToggleWish = async (e: React.MouseEvent) => {
+		e.stopPropagation();
+		if (!user) {
+			navigate("/login");
+			return;
+		}
+		if (wishBusy) return;
+		setWishBusy(true);
+		setWishOptimistic(!wished);
+		try {
+			await toggle(laptop.id);
+		} finally {
+			setWishBusy(false);
+			setWishOptimistic(null);
+		}
 	};
 
 	const handleViewDetail = () => {
@@ -243,7 +267,7 @@ const LaptopCard: React.FC<LaptopCardProps> = ({ laptop, onViewDetail }) => {
 						right: "16px",
 						display: "flex",
 						gap: "8px",
-						opacity: 0,
+						opacity: wished ? 1 : 0,
 						transition: `opacity ${tokens.transitions.css.normal}`,
 					}}
 					className="quick-actions"
@@ -251,13 +275,16 @@ const LaptopCard: React.FC<LaptopCardProps> = ({ laptop, onViewDetail }) => {
 					<ActionButton
 						whileHover={shouldReduceMotion ? undefined : { scale: 1.1 }}
 						whileTap={shouldReduceMotion ? undefined : { scale: 0.95 }}
-						onClick={(e) => {
-							e.stopPropagation();
-						}}
+						onClick={handleToggleWish}
+						disabled={wishBusy}
 						style={{ color: tokens.colors.error.main }}
-						aria-label="Yêu thích"
+						aria-label={wished ? "Bỏ khỏi yêu thích" : "Thêm vào yêu thích"}
 					>
-						<FavoriteBorder sx={{ fontSize: 20 }} aria-hidden />
+						{wished ? (
+							<Favorite sx={{ fontSize: 20 }} aria-hidden />
+						) : (
+							<FavoriteBorder sx={{ fontSize: 20 }} aria-hidden />
+						)}
 					</ActionButton>
 					<ActionButton
 						whileHover={shouldReduceMotion ? undefined : { scale: 1.1 }}

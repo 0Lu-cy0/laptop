@@ -9,6 +9,7 @@ import { antdTheme } from "./theme/antdTheme";
 import { colors } from "./theme/tokens";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import { CartProvider } from "./contexts/CartContext";
+import { WishlistProvider } from "./contexts/WishlistContext";
 import HomePage from "./pages/user/HomePage";
 import ProductDetailPage from "./pages/user/ProductDetailPage";
 import LoginPage from "./pages/auth/LoginPage";
@@ -35,6 +36,7 @@ import AdminCouponsPage from "./pages/admin/AdminCouponsPage";
 import AdminReviewsPage from "./pages/admin/AdminReviewsPage";
 import AdminSecurityPage from "./pages/admin/AdminSecurityPage";
 import MyReviewsPage from "./pages/user/MyReviewsPage";
+import WishlistPage from "./pages/user/WishlistPage";
 import StepUpPage from "./pages/auth/StepUpPage";
 
 interface ProtectedRouteProps {
@@ -78,6 +80,7 @@ const App: React.FC = () => {
 			<CssBaseline />
 			<AuthProvider>
 				<CartProvider>
+					<WishlistProvider>
 					<Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
 						<div className="App">
 							<Routes>
@@ -159,6 +162,15 @@ const App: React.FC = () => {
 									element={
 										<ProtectedRoute>
 											<MyReviewsPage />
+										</ProtectedRoute>
+									}
+								/>
+
+								<Route
+									path="/wishlist"
+									element={
+										<ProtectedRoute>
+											<WishlistPage />
 										</ProtectedRoute>
 									}
 								/>
@@ -299,6 +311,7 @@ const App: React.FC = () => {
 							/>
 						</div>
 					</Router>
+					</WishlistProvider>
 				</CartProvider>
 			</AuthProvider>
 		</ThemeProvider>

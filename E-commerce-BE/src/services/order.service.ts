@@ -745,6 +745,28 @@ export class OrderService {
 
 		await this.orderRepository.update({ id: orderId }, updateData);
 
+		const statusNotificationTypes: Partial<Record<OrderStatus, NotificationType>> = {
+			[OrderStatus.CONFIRMED]: NotificationType.ORDER_CONFIRMED,
+			[OrderStatus.PROCESSING]: NotificationType.ORDER_CONFIRMED,
+			[OrderStatus.SHIPPED]: NotificationType.ORDER_SHIPPED,
+			[OrderStatus.DELIVERED]: NotificationType.ORDER_DELIVERED,
+			[OrderStatus.CANCELLED]: NotificationType.ORDER_CANCELLED,
+		};
+
+		const notificationType = statusNotificationTypes[status];
+
+		if (notificationType) {
+			try {
+				await notificationService.createOrderNotification(
+					order.userId,
+					order.orderNumber,
+					notificationType,
+				);
+			} catch (error) {
+				console.error("Failed to send order status notification:", error);
+			}
+		}
+
 		return this.getOrderById(orderId);
 	}
 
