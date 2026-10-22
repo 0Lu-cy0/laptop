@@ -33,7 +33,9 @@ import AdminBrandsPage from "./pages/admin/AdminBrandsPage";
 import AdminStoreLocationsPage from "./pages/admin/AdminStoreLocationsPage";
 import AdminCouponsPage from "./pages/admin/AdminCouponsPage";
 import AdminReviewsPage from "./pages/admin/AdminReviewsPage";
+import AdminSecurityPage from "./pages/admin/AdminSecurityPage";
 import MyReviewsPage from "./pages/user/MyReviewsPage";
+import StepUpPage from "./pages/auth/StepUpPage";
 
 interface ProtectedRouteProps {
 	children: React.ReactNode;
@@ -163,6 +165,16 @@ const App: React.FC = () => {
 									}
 								/>
 
+								{/* Step-up re-authentication (cascade YC4) */}
+								<Route
+									path="/stepup"
+									element={
+										<ProtectedRoute>
+											<StepUpPage />
+										</ProtectedRoute>
+									}
+								/>
+
 								{/* Admin Routes */}
 								<Route
 									path="/admin"
@@ -249,6 +261,16 @@ const App: React.FC = () => {
 									element={
 										<ProtectedRoute adminOnly>
 											<AdminReviewsPage />
+										</ProtectedRoute>
+									}
+								/>
+
+								{/* Cascade security monitoring (YC4) */}
+								<Route
+									path="/admin/security"
+									element={
+										<ProtectedRoute adminOnly>
+											<AdminSecurityPage />
 										</ProtectedRoute>
 									}
 								/>

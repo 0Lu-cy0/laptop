@@ -191,18 +191,169 @@ const ProductDetailPage: React.FC = () => {
 		}).format(numPrice);
 	};
 
-	// Mock data for missing fields
-	const mockImages = laptop?.thumbnailImage ? [laptop.thumbnailImage] : ["/images/laptop-placeholder.jpg"];
-	const mockDescription = "Laptop hiện đại với hiệu năng mạnh mẽ, thiết kế tinh tế và nhiều tính năng ưu việt.";
-	const mockSpecifications = {
-		processor: "Intel Core i7",
-		ram: "16GB DDR4",
-		storage: "512GB SSD",
-		display: "15.6 inch Full HD",
-		graphics: "NVIDIA GTX 1650",
-		operatingSystem: "Windows 11",
-		weight: "2.1kg",
-		battery: "8 hours",
+
+	// Dữ liệu THẬT từ detail response GET /api/products/:id (không còn mock).
+	const hasText = (v?: string | number | null) =>
+		typeof v === "string" ? v.trim().length > 0 : v != null && String(v).trim().length > 0;
+
+	/** Ảnh gallery: images[] (sắp theo sortOrder) → thumbnailImage → placeholder. */
+	const galleryImages: string[] = (() => {
+		const imgs = (laptop?.images ?? [])
+			.filter((img) => typeof img?.imageUrl === "string" && img.imageUrl.trim().length > 0)
+			.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+			.map((img) => img.imageUrl);
+		if (imgs.length > 0) return imgs;
+		if (laptop?.thumbnailImage && laptop.thumbnailImage.trim().length > 0) return [laptop.thumbnailImage];
+		return ["/images/laptop-placeholder.jpg"];
+	})();
+
+	const fullDescription = (laptop?.description ?? "").trim();
+	const descriptionBlocks = fullDescription ? fullDescription.split("\n\n") : [];
+	const summaryBlock = descriptionBlocks.length > 0 ? descriptionBlocks[0] : "";
+
+	/** Tóm tắt cạnh giá: khối đầu của description, cắt ~200 ký tự tại biên từ. */
+	const shortSummary = (() => {
+		if (!summaryBlock) return "";
+		if (summaryBlock.length <= 200) return summaryBlock;
+		const cut = summaryBlock.slice(0, 200);
+		const lastSpace = cut.lastIndexOf(" ");
+		return (lastSpace > 0 ? cut.slice(0, lastSpace) : cut) + "…";
+	})();
+
+	/** Trọng lượng: JSON thực tế trả chuỗi decimal ("1.70") — xử lý phòng thủ cả number lẫn string. */
+	const weightText: string | null = (() => {
+		if (laptop?.weight == null) return null;
+		const w = Number(laptop.weight);
+		if (!Number.isFinite(w)) return null;
+		return `${w.toLocaleString("vi-VN")} kg`;
+	})();
+
+	const screenDisplay = [laptop?.screenSize, laptop?.refreshRate]
+		.filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+		.join(" · ");
+
+	/** "Thông số cơ bản" cạnh giá — chỉ giữ hàng có dữ liệu thật. */
+	const basicSpecs: { label: string; value: string }[] = [
+		{ label: "CPU:", value: laptop?.processor ?? "" },
+		{ label: "RAM:", value: laptop?.ram ?? "" },
+		{ label: "Ổ cứng:", value: laptop?.storage ?? "" },
+		{ label: "Màn hình:", value: screenDisplay },
+	].filter((spec) => hasText(spec.value));
+
+	/** "Đặc điểm nổi bật" — chỉ giữ ý có dữ liệu từ cột typed của chính sản phẩm. */
+	const highlightPoints: string[] = [
+		laptop?.processor ? `Hiệu năng mạnh mẽ với chip ${laptop.processor}` : null,
+		laptop?.ram ? `Bộ nhớ RAM ${laptop.ram} cho đa nhiệm mượt mà` : null,
+		laptop?.storage ? `Ổ cứng ${laptop.storage} tốc độ cao` : null,
+		screenDisplay ? `Màn hình ${screenDisplay} sắc nét` : null,
+		laptop?.graphics ? `Card đồ họa ${laptop.graphics}` : null,
+	].filter((x): x is string => x !== null);
+
+	/** Tab "Thông số kỹ thuật": mảng định nghĩa có thứ tự, ẩn ô trống (Pin bỏ — API không trả). */
+	const specRows: { label: string; value: string }[] = [
+		{ label: "Bộ xử lý", value: laptop?.processor ?? "" },
+		{ label: "Bộ nhớ RAM", value: laptop?.ram ?? "" },
+		{ label: "Ổ cứng", value: laptop?.storage ?? "" },
+		{ label: "Màn hình", value: laptop?.screenSize ?? "" },
+		{ label: "Tần số quét", value: laptop?.refreshRate ?? "" },
+		{ label: "Card đồ họa", value: laptop?.graphics ?? "" },
+		{ label: "Hệ điều hành", value: laptop?.operatingSystem ?? "" },
+		{ label: "Màu sắc", value: laptop?.color ?? "" },
+		{ label: "Trọng lượng", value: weightText ?? "" },
+	].filter((row) => hasText(row.value));
+
+	/** Render description thật (8 mục + FAQ) theo dấu phân đoạn \n\n / \n của seed; đường lui pre-line. */
+	const renderDescriptionBlocks = (): React.ReactNode => {
+		if (!fullDescription) return null;
+		try {
+			const nodes: React.ReactNode[] = [];
+			descriptionBlocks.forEach((block, bi) => {
+				const lines = block
+					.split("\n")
+					.map((l) => l.trim())
+					.filter((l) => l.length > 0);
+				if (lines.length === 0) return;
+				if (lines.length > 1 && lines[0] === "Câu hỏi thường gặp") {
+					nodes.push(
+						<Typography key={bi} variant="h6" gutterBottom sx={{ mt: 2 }}>
+							Câu hỏi thường gặp
+						</Typography>,
+					);
+					let i = 1;
+					while (i < lines.length) {
+						const q = lines[i];
+						const a = lines[i + 1];
+						if (q.startsWith("Hỏi:") && a && a.startsWith("Đáp:")) {
+							nodes.push(
+								<Box key={`${bi}-qa-${i}`} sx={{ mb: 2 }}>
+									<Typography
+										variant="subtitle2"
+										sx={{ fontWeight: tokens.typography.fontWeight.semiBold }}
+									>
+										{q}
+									</Typography>
+									<Typography variant="body2" color="text.secondary">
+										{a}
+									</Typography>
+								</Box>,
+							);
+							i += 2;
+						} else {
+							nodes.push(
+								<Typography key={`${bi}-line-${i}`} variant="body2" paragraph>
+									{q}
+									</Typography>,
+								);
+							i += 1;
+						}
+					}
+					return;
+				}
+				if (lines.length > 1) {
+					// Lọc bỏ dòng meta trỏ tới khối specifications (API không trả trường này)
+					const rows = lines
+						.filter((l) => !l.startsWith("Thông số kỹ thuật: Xem khối specifications"))
+						.map((line) => {
+							const sep = line.indexOf(": ");
+							if (sep > 0) return { label: line.slice(0, sep), text: line.slice(sep + 2) };
+							return null;
+						})
+						.filter((r): r is { label: string; text: string } => r !== null);
+					if (rows.length === 0) {
+						nodes.push(
+							<Typography key={bi} variant="body1" paragraph sx={{ whiteSpace: "pre-line" }}>
+								{block}
+							</Typography>,
+						);
+						return;
+					}
+					rows.forEach((row, ri) => {
+						nodes.push(
+							<Typography key={`${bi}-row-${ri}`} variant="body1" paragraph>
+								<Typography component="span" variant="subtitle2">
+									{row.label}:{" "}
+								</Typography>
+								{row.text}
+							</Typography>,
+						);
+					});
+					return;
+				}
+				nodes.push(
+					<Typography key={bi} variant="body1" paragraph>
+						{block}
+					</Typography>,
+				);
+			});
+			if (nodes.length === 0) throw new Error("empty parse");
+			return <>{nodes}</>;
+		} catch {
+			return (
+				<Typography variant="body1" paragraph sx={{ whiteSpace: "pre-line" }}>
+					{fullDescription}
+				</Typography>
+			);
+		}
 	};
 
 	const discountPercentage = laptop?.discountPrice
@@ -255,7 +406,7 @@ const ProductDetailPage: React.FC = () => {
 									} as React.CSSProperties
 								}
 							>
-								{mockImages.map((image, index) => (
+								{galleryImages.map((image, index) => (
 									<SwiperSlide key={index}>
 										<Box
 											component="img"
@@ -332,43 +483,31 @@ const ProductDetailPage: React.FC = () => {
 								)}
 							</Box>
 
-							<Typography variant="body1" sx={{ mb: 3 }}>
-								{mockDescription}
-							</Typography>
-
-							<Box sx={{ mb: 3 }}>
-								<Typography variant="subtitle1" gutterBottom>
-									Thông số cơ bản:
+							{shortSummary && (
+								<Typography variant="body1" sx={{ mb: 3 }}>
+									{shortSummary}
 								</Typography>
-								<Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-									<Box sx={specRowSx}>
-										<Typography variant="body2" color="text.secondary">
-											CPU:
-										</Typography>
-										<Typography variant="body2">
-											{mockSpecifications.processor}
-										</Typography>
-									</Box>
-									<Box sx={specRowSx}>
-										<Typography variant="body2" color="text.secondary">
-											RAM:
-										</Typography>
-										<Typography variant="body2">{mockSpecifications.ram}</Typography>
-									</Box>
-									<Box sx={specRowSx}>
-										<Typography variant="body2" color="text.secondary">
-											Ổ cứng:
-										</Typography>
-										<Typography variant="body2">{mockSpecifications.storage}</Typography>
-									</Box>
-									<Box sx={specRowSx}>
-										<Typography variant="body2" color="text.secondary">
-											Màn hình:
-										</Typography>
-										<Typography variant="body2">{mockSpecifications.display}</Typography>
+							)}
+
+							{basicSpecs.length > 0 && (
+								<Box sx={{ mb: 3 }}>
+									<Typography variant="subtitle1" gutterBottom>
+										Thông số cơ bản:
+									</Typography>
+									<Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+										{basicSpecs.map((spec) => (
+											<Box sx={specRowSx} key={spec.label}>
+												<Typography variant="body2" color="text.secondary">
+													{spec.label}
+												</Typography>
+												<Typography variant="body2">
+													{spec.value}
+												</Typography>
+											</Box>
+										))}
 									</Box>
 								</Box>
-							</Box>
+							)}
 
 							{/* Quantity Selector */}
 							<Box sx={{ mb: 3, display: "flex", alignItems: "center", gap: 2 }}>
@@ -477,54 +616,32 @@ const ProductDetailPage: React.FC = () => {
 							</Tabs>
 						</Box>
 						<TabPanel value={tabValue} index={0}>
-							<Typography variant="body1" paragraph>
-								{mockDescription}
-							</Typography>
-							<Typography variant="h6" gutterBottom>
-								Đặc điểm nổi bật:
-							</Typography>
-							<Typography variant="body2" component="div">
-								<ul>
-									<li>Hiệu năng mạnh mẽ với chip {mockSpecifications.processor}</li>
-									<li>Bộ nhớ RAM {mockSpecifications.ram} cho đa nhiệm mượt mà</li>
-									<li>Ổ cứng {mockSpecifications.storage} tốc độ cao</li>
-									<li>Màn hình {mockSpecifications.display} sắc nét</li>
-									<li>Card đồ họa {mockSpecifications.graphics}</li>
-								</ul>
-							</Typography>
+							{renderDescriptionBlocks()}
+							{highlightPoints.length > 0 && (
+								<React.Fragment>
+									<Typography variant="h6" gutterBottom>
+										Đặc điểm nổi bật:
+									</Typography>
+									<Typography variant="body2" component="div">
+										<ul>
+											{highlightPoints.map((point) => (
+												<li key={point}>{point}</li>
+											))}
+										</ul>
+									</Typography>
+								</React.Fragment>
+							)}
 						</TabPanel>
 						<TabPanel value={tabValue} index={1}>
 							<Grid container spacing={2}>
-								{Object.entries(mockSpecifications).map(([key, value]) => (
-									<Grid item xs={12} md={6} key={key}>
+								{specRows.map((row) => (
+									<Grid item xs={12} md={6} key={row.label}>
 										<Card variant="outlined" sx={interactiveCardSx}>
 											<CardContent>
-												<Typography
-													variant="subtitle2"
-													color="primary"
-													gutterBottom
-												>
-													{key === "processor"
-														? "Bộ xử lý"
-														: key === "ram"
-														? "Bộ nhớ RAM"
-														: key === "storage"
-														? "Ổ cứng"
-														: key === "display"
-														? "Màn hình"
-														: key === "graphics"
-														? "Card đồ họa"
-														: key === "operatingSystem"
-														? "Hệ điều hành"
-														: key === "battery"
-														? "Pin"
-														: key === "weight"
-														? "Trọng lượng"
-														: key}
+												<Typography variant="subtitle2" color="primary" gutterBottom>
+													{row.label}
 												</Typography>
-												<Typography variant="body2">
-													{Array.isArray(value) ? value.join(", ") : value}
-												</Typography>
+												<Typography variant="body2">{row.value}</Typography>
 											</CardContent>
 										</Card>
 									</Grid>

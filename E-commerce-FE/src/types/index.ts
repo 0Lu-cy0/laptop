@@ -60,6 +60,19 @@ export interface AuthResponse {
 	};
 }
 
+// Ảnh của sản phẩm trong detail response (entity ProductImage từ BE)
+export interface ProductImage {
+	id: string;
+	imageUrl: string;
+	altText?: string | null;
+	isPrimary: boolean;
+	sortOrder: number;
+	imageType?: string | null; // "main" | "detail"
+	productId: string;
+	createdAt: string;
+	updatedAt: string;
+}
+
 export interface Product {
 	id: string;
 	name: string;
@@ -73,9 +86,9 @@ export interface Product {
 	reviewCount: number;
 	stock: number;
 	sold: number;
-	isFeatured: boolean;
-	isNewArrival: boolean;
-	isBestSeller: boolean;
+	isFeatured?: boolean;
+	isNewArrival?: boolean;
+	isBestSeller?: boolean;
 	category: {
 		id: string;
 		name: string;
@@ -87,6 +100,18 @@ export interface Product {
 		slug: string;
 		logo: string | null;
 	};
+	// Cột typed của detail response GET /api/products/:id — chỉ detail có, list không trả
+	processor?: string | null;
+	ram?: string | null;
+	storage?: string | null;
+	graphics?: string | null;
+	screenSize?: string | null;
+	refreshRate?: string | null;
+	operatingSystem?: string | null;
+	color?: string | null;
+	weight?: number | string | null; // decimal — JSON thực tế là chuỗi, xử lý phòng thủ
+	status?: string; // "ACTIVE" | "INACTIVE" | "OUT_OF_STOCK"
+	images?: ProductImage[];
 	createdAt: string;
 }
 

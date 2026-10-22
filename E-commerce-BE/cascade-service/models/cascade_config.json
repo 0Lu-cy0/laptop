@@ -1,0 +1,174 @@
+{
+  "artifact_version": "cascade_v4.2-cal",
+  "schema_version": "schema_v1",
+  "dataset_version": "v4.0-laptop",
+  "dataset_dir": "../yc2/dataset",
+  "dataset_files_sha256": {
+    "endpoint_map_v4.json": "3df68247d102f38832c6484bd7fd5956a69dccb35bba0af7f1d158d6d4841e88",
+    "endpoint_map_v4_frozen.json": "e82cb0fb2cacf231329361fd0d02e57e4f39723af253828a55d2295a4888b0df",
+    "episodes_all.csv": "c3d34dc5df5ed3d5d1333181892ee6f5da20f3c681f8c8b7ff057fb07314c12f",
+    "gen_stats.json": "bd6927dbc6feb30fb9ddb711ad65f35de6a77e8928da9d56866f96917703c2d1",
+    "raw_web_sessions_v4.csv": "a987fe8b4624fbe7401a52bc939b9055a7a813b4ebb0350224b56f2a6faef8eb",
+    "seq_stress.npz": "b654a4a829ef0a33af81f8a67be7eb7c60ad925c27c528e6cbb969f0b9af6e2e",
+    "seq_test.npz": "2ff21a4795b03c9214f97487fd7306d0daf56ee7f65fe678bfc1f90a74d514b7",
+    "seq_train.npz": "0d7d72e12f7ccf218a9740e420867b60a4d970f0d04608396b9909beb8cf3674",
+    "seq_val.npz": "b78b097c6150702b3275a3b260ad0bbc6780547c4f0e3733babf8370f67709b7",
+    "session_manifest.csv": "cb74b8f0b15794d211d925515370d03903c936e1609c467d652ae2fdf5b09227",
+    "sessions_v4.csv": "1c460a39cf9fbb606d444dfec4cc1a220a8a80a3f49b2944a5c8be96a3138e83",
+    "windows_stress.csv.gz": "34241cd29e0658af57f3e32a571f73eb8ac84c2d37849b3892fec3fbef6c68ef",
+    "windows_test.csv.gz": "af9341bf20caea7b2d8d6828b6ba9b780ba26f62554f3a077591833e50781c24",
+    "windows_train.csv.gz": "716fe8a30968b8afb37e593f62c4d66f9529c6c5c7d9330d20b297f0096b0123",
+    "windows_val.csv.gz": "91d8f647ec184a1a6205f7b69bbc9cb6ef99facf0fb27162ad92c171df21d603"
+  },
+  "created": "2026-10-21 16:06:50",
+  "seed": 42,
+  "seeds_trained": [
+    42,
+    43,
+    44
+  ],
+  "versions": {
+    "python": "3.12.3",
+    "sklearn": "1.9.1",
+    "numpy": "2.5.3",
+    "pandas": "3.0.6",
+    "torch": "2.14.1+cpu"
+  },
+  "feature_order": [
+    "request_count",
+    "session_duration",
+    "requests_per_second",
+    "error_4xx_ratio",
+    "context_drift_score",
+    "sensitive_endpoint_ratio",
+    "endpoint_diversity",
+    "interval_cv"
+  ],
+  "window": 20,
+  "min_req": 3,
+  "endpoint_vocab": {
+    "size": 126,
+    "pad_id": 0,
+    "unk_id": 124,
+    "not_found_id": 125,
+    "n_real_endpoints": 123,
+    "endpoint_map_source": "laptop_review/work/yc2/config/endpoint_map_v4.json (sha256=e82cb0fb2cacf231329361fd0d02e57e4f39723af253828a55d2295a4888b0df)",
+    "scoring_set_ids": [
+      9,
+      11,
+      13,
+      14,
+      15,
+      20,
+      34,
+      35,
+      39,
+      40,
+      42,
+      44,
+      45,
+      52,
+      53,
+      58,
+      59,
+      71,
+      72,
+      74,
+      75,
+      76,
+      86,
+      88
+    ]
+  },
+  "status_groups": {
+    "0": "PAD",
+    "1": "<400 (2xx/3xx)",
+    "2": "4xx",
+    "3": "5xx"
+  },
+  "sensitive_endpoints_source": {
+    "file": "endpoint_map_v4.json",
+    "n_pairs": 66
+  },
+  "tier1": {
+    "hyperparams": {
+      "n_estimators": 100,
+      "max_samples": 512,
+      "max_features": 0.5,
+      "contamination": "auto",
+      "bootstrap": false,
+      "n_jobs": 2,
+      "quantile_transformer": {
+        "n_quantiles": 200,
+        "output_distribution": "uniform",
+        "subsample": 100000
+      }
+    },
+    "score_rule": "s1 = max(rank_A, rank_B); rank = ECDF phía phải của -score_samples trên train; A: đặc trưng gốc, B: qua QuantileTransformer",
+    "ref_A_len": 85520,
+    "ref_B_len": 85520
+  },
+  "tier2": {
+    "config": {
+      "hidden": 64,
+      "latent": 32,
+      "use_ctx": true,
+      "w_st": 0.5,
+      "w_dt": 0.5,
+      "w_cx": 0.5,
+      "n_ep": 126,
+      "n_st": 4,
+      "emb_ep_dim": 8,
+      "emb_st_dim": 4,
+      "window": 20,
+      "dt_transform": "log1p_applied_in_dataset",
+      "vocab_check": "G0-VOCAB: ep quan sát trong seq_* ∈ [0, 125] (từ vựng 126: PAD=0, thật 1–123, __UNK__=124, __NOT_FOUND__=125); endpoint_map_v4.json v4 123 cặp thật id 1–123 duy nhất",
+      "s2_agg": "mean",
+      "s2_topk": null
+    },
+    "params": 67556,
+    "score_rule": "s2 = mean trên bước thật của CE(ep) + 0.5*CE(st) + 0.5*MSE(dt) + 0.5*MSE(cx)"
+  },
+  "thresholds": {
+    "full": {
+      "th_hi": 0.999171986579895,
+      "th_lo": "-inf",
+      "t2_low": 3.6555494277097504,
+      "t2_high": 4.944773205074671,
+      "t2_high_first": 4.982073974609375,
+      "M_first": 2,
+      "M": 2,
+      "q_lo": 0.0
+    },
+    "saving": {
+      "th_hi": 0.999171986579895,
+      "th_lo": 0.8229607105255127,
+      "t2_low": 3.5901603799547797,
+      "t2_high": 4.519415259301909,
+      "M": 3,
+      "q_lo": 0.8
+    }
+  },
+  "th_hi_verify": false,
+  "files": {
+    "Tier1_IForest.pkl": "f94fc53df3fdf23389491744b1ed6cc412f35c028af4acfeba17b0ab5c2e2c61",
+    "Tier2_LSTM.pt": "3d28f4bc9545524bd4353c05dbf97768b5f10e9598f37df3817ba104865a1368"
+  },
+  "calibration_stage": {
+    "stage": "hieu_chuan_F-W4-2",
+    "date": "2026-10-22 13:15:43 +07",
+    "cong_thuc": "SPEC_Hieu_chuan §6.2",
+    "nguon": [
+      "R-VAL n=4055 (p9_val_scores.npz)",
+      "R-LIVE n=40 cua so dau / 48 journey"
+    ],
+    "package": "P-C",
+    "M_first": 2,
+    "t2_high_first": 4.982073974609375,
+    "hash_cac_file_bang_chung": {
+      "results/calibration_results.json": "553303e5d4d6366a746ed6574b86c6125aa85cfd7f2fd53d28ad63f4a4e44792",
+      "results/r_live_first_windows.json": "6dabe7ce7d6179be7e2684a183ffc37d9e06dc82ea8a80de420749c34d3c00b2",
+      "results/hc6_verify_results.json": "1419d67c28ec33d7b62a776658476543464e7eb5af97f96b8b1527f48c55aa77"
+    }
+  }
+}

@@ -1,0 +1,106 @@
+{
+  "artifact_version": "cascade_v4.2-cal",
+  "schema_version": "schema_v1",
+  "dataset_version": "v4.0-laptop",
+  "seed": 42,
+  "seeds_trained": [
+    42,
+    43,
+    44
+  ],
+  "created": "2026-10-21 16:06:50",
+  "versions": {
+    "python": "3.12.3",
+    "sklearn": "1.9.1",
+    "numpy": "2.5.3",
+    "pandas": "3.0.6",
+    "torch": "2.14.1+cpu"
+  },
+  "tiers": {
+    "tier1": {
+      "method": "IsolationForest 2 nhánh (gốc + QuantileTransformer) + hạng ECDF",
+      "hyperparams": {
+        "n_estimators": 100,
+        "max_samples": 512,
+        "max_features": 0.5,
+        "contamination": "auto",
+        "bootstrap": false,
+        "n_jobs": 2,
+        "quantile_transformer": {
+          "n_quantiles": 200,
+          "output_distribution": "uniform",
+          "subsample": 100000
+        }
+      },
+      "val_pr_auc_session": 0.669386,
+      "val_roc_auc_session": 0.841217
+    },
+    "tier2": {
+      "method": "LSTM autoencoder (H=64, Z=32, use_ctx=True), s2=mean",
+      "config": {
+        "hidden": 64,
+        "latent": 32,
+        "use_ctx": true,
+        "w_st": 0.5,
+        "w_dt": 0.5,
+        "w_cx": 0.5,
+        "n_ep": 126,
+        "n_st": 4,
+        "emb_ep_dim": 8,
+        "emb_st_dim": 4,
+        "window": 20,
+        "dt_transform": "log1p_applied_in_dataset",
+        "vocab_check": "G0-VOCAB: ep quan sát trong seq_* ∈ [0, 125] (từ vựng 126: PAD=0, thật 1–123, __UNK__=124, __NOT_FOUND__=125); endpoint_map_v4.json v4 123 cặp thật id 1–123 duy nhất",
+        "s2_agg": "mean",
+        "s2_topk": null
+      },
+      "n_params": 67556,
+      "val_pr_auc_session_seed42": 0.998687,
+      "val_roc_auc_session_seed42": 0.999727,
+      "val_pr_auc_multiseed": {
+        "s42": 0.998687,
+        "s43": 0.999487,
+        "s44": 0.998427
+      }
+    }
+  },
+  "thresholds_source": "results/thresholds_cascade_v4.json (P9 p9_20261021_154644)",
+  "thresholds": {
+    "full": {
+      "th_hi": 0.999171986579895,
+      "th_lo": "-inf",
+      "t2_low": 3.6555494277097504,
+      "t2_high": 4.944773205074671,
+      "t2_high_first": 4.982073974609375,
+      "M_first": 2,
+      "M": 2,
+      "q_lo": 0.0
+    },
+    "saving": {
+      "th_hi": 0.999171986579895,
+      "th_lo": 0.8229607105255127,
+      "t2_low": 3.5901603799547797,
+      "t2_high": 4.519415259301909,
+      "M": 3,
+      "q_lo": 0.8
+    }
+  },
+  "val_fpr": {
+    "warn": 0.01972872996300863,
+    "block": 0.009864364981504316,
+    "n_normal": 4055
+  },
+  "files": {
+    "Tier1_IForest.pkl": "f94fc53df3fdf23389491744b1ed6cc412f35c028af4acfeba17b0ab5c2e2c61",
+    "Tier2_LSTM.pt": "3d28f4bc9545524bd4353c05dbf97768b5f10e9598f37df3817ba104865a1368"
+  },
+  "freeze_manifest": "model/freeze_manifest_v4.json",
+  "calibration_stage": {
+    "stage": "hieu_chuan_F-W4-2",
+    "date": "2026-10-22 13:15:43 +07",
+    "package": "P-C",
+    "M_first": 2,
+    "t2_high_first": 4.982073974609375,
+    "note": "model_card.json la 1 trong 4 file duoc hash boi freeze manifest cua sidecar (freeze_manifest_v4.json muc files) — cap nhat artifact_version + nguong full o day lam thay doi sha256 cua model_card; hash moi duoc ghi trong freeze_manifest_hieu_chuan.json va trong freeze_manifest_v4.json ban trien khai tai cascade-service/models/. Trong so/tier khong doi."
+  }
+}

@@ -220,7 +220,7 @@ const HomePage: React.FC = () => {
 		maxPrice: searchParams.get("maxPrice") ? Number(searchParams.get("maxPrice")) : undefined,
 	});
 
-	const { laptops, loading, error, totalPages } = useLaptops(filters);
+	const { laptops, loading, error, totalPages, total } = useLaptops(filters);
 
 	const handleFiltersChange = (newFilters: any) => {
 		const updatedFilters = { ...filters, ...newFilters, page: 1 };
@@ -644,7 +644,7 @@ const HomePage: React.FC = () => {
 												>
 													<Pagination
 														current={filters.page}
-														total={totalPages * filters.limit}
+														total={total}
 														pageSize={filters.limit}
 														onChange={(page) =>
 															handlePageChange({} as any, page)

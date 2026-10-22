@@ -3,6 +3,7 @@ import * as userController from "../controllers/user.controller";
 import asyncHandler from "../utils/asyncHandler";
 import { authMiddleware } from "../middleware/auth.middleware";
 import { uploadAvatar, handleUploadError } from "../middleware/upload.middleware";
+import { stepupGate } from "../middleware/stepupGate";
 
 const router = Router();
 
@@ -116,7 +117,7 @@ router.get("/default-address", asyncHandler(userController.getDefaultAddress));
  *       400:
  *         description: Mật khẩu hiện tại không đúng
  */
-router.put("/change-password", asyncHandler(userController.changePassword));
+router.put("/change-password", stepupGate, asyncHandler(userController.changePassword)); // YC4: cong step-up (S9)
 
 /**
  * @swagger

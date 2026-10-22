@@ -1,0 +1,122 @@
+{
+  "run_id": "freeze_20261021_160650",
+  "freeze_time": "2026-10-21 16:06:50",
+  "artifact_version": "cascade_v4.2-cal",
+  "seed": 42,
+  "seeds_trained": [
+    42,
+    43,
+    44
+  ],
+  "versions": {
+    "python": "3.12.3",
+    "sklearn": "1.9.1",
+    "numpy": "2.5.3",
+    "pandas": "3.0.6",
+    "torch": "2.14.1+cpu"
+  },
+  "hyperparams": {
+    "tier1": {
+      "n_estimators": 100,
+      "max_samples": 512,
+      "max_features": 0.5,
+      "contamination": "auto",
+      "bootstrap": false,
+      "n_jobs": 2,
+      "quantile_transformer": {
+        "n_quantiles": 200,
+        "output_distribution": "uniform",
+        "subsample": 100000
+      }
+    },
+    "tier2_train": {
+      "lr": 0.005,
+      "batch_size": 256,
+      "epochs_max": 30,
+      "patience": 5,
+      "min_delta": 0.0001,
+      "frac": 0.5,
+      "sched": "none",
+      "weight_decay": 0.0,
+      "clip_grad": 1.0,
+      "s2_agg": "mean"
+    }
+  },
+  "tier2_config": {
+    "hidden": 64,
+    "latent": 32,
+    "use_ctx": true,
+    "w_st": 0.5,
+    "w_dt": 0.5,
+    "w_cx": 0.5,
+    "n_ep": 126,
+    "n_st": 4,
+    "emb_ep_dim": 8,
+    "emb_st_dim": 4,
+    "window": 20,
+    "dt_transform": "log1p_applied_in_dataset",
+    "vocab_check": "G0-VOCAB: ep quan sát trong seq_* ∈ [0, 125] (từ vựng 126: PAD=0, thật 1–123, __UNK__=124, __NOT_FOUND__=125); endpoint_map_v4.json v4 123 cặp thật id 1–123 duy nhất",
+    "s2_agg": "mean",
+    "s2_topk": null
+  },
+  "thresholds": {
+    "full": {
+      "th_hi": 0.999171986579895,
+      "th_lo": "-inf",
+      "t2_low": 3.6555494277097504,
+      "t2_high": 4.944773205074671,
+      "t2_high_first": 4.982073974609375,
+      "M_first": 2,
+      "M": 2,
+      "q_lo": 0.0
+    },
+    "saving": {
+      "th_hi": 0.999171986579895,
+      "th_lo": 0.8229607105255127,
+      "t2_low": 3.5901603799547797,
+      "t2_high": 4.519415259301909,
+      "M": 3,
+      "q_lo": 0.8
+    }
+  },
+  "source_run_ids": {
+    "tier1_tune_winner": "tier1_n100_ms512_mf0.5_060fa734_s42",
+    "tier2_final_seed42": "tier2_B2_lr5e-3_final_50af6d2d_s42",
+    "p9_calibration": "p9_20261021_154644",
+    "p10_baselines": "p10_20261021_154733",
+    "p12_tune": "tune_round_00_no_rounds"
+  },
+  "files": {
+    "Tier1_IForest.pkl": "f94fc53df3fdf23389491744b1ed6cc412f35c028af4acfeba17b0ab5c2e2c61",
+    "Tier2_LSTM.pt": "3d28f4bc9545524bd4353c05dbf97768b5f10e9598f37df3817ba104865a1368",
+    "cascade_config.json": "0d230fd6ed84ee8223b9246ee47f0dbb5a7cfe3403a4ed43d6f372a302ced88b",
+    "model_card.json": "e5a5211855b80f5e9eb97567c7f9fad354ea2844c0bf843c674a3f5223e0b6e3"
+  },
+  "val_score_files_sha256": {
+    "tier1_rank_val.npz": "82536dcfa0c3d81b846ce399fe8fde6678411517b11320a261dd2010d92b6d3d",
+    "p9_val_scores.npz": "0fa07e34d0a243277864338ac36e47227c8f2f2af6cc1773ec0ef8bfb25f3012",
+    "tier2_tok_loss_val.npy": "1266255a89d8065d984c146629f43e7c9ec247246cba95c15112242785454480",
+    "p9_val_cascade_levels_full.npz": "bedda95815d3390c18861f29d02afc810b488d5818926055066b3cf3a5e505e5",
+    "p9_val_cascade_levels_saving.npz": "f5237f3446aab9533d48dc2c9b85501812a46d2645747f177754097ae36f6872",
+    "thresholds_cascade_v4.json": "7869ecebc6807ff315e7a9d4382a367440cee880fba134a1a531701c5afc3b7a",
+    "metrics_unified_val_mixedfix.json": "627be92414ca10eac609e36eabf04e93c5efece6086b37b8d02307316e16199a"
+  },
+  "spec": {
+    "file": "SPEC_Huan_luyen_v4.md",
+    "sha256": "a1bfbd375d805e7c4bda67b7edf0eb36f6ac9239e842581eff9d748845476efa"
+  },
+  "tolerances": {
+    "A-T1": "< 1e-06 (SPEC §1.6.5)",
+    "A-T2": "< 0.001 (SPEC §1.6.5)"
+  },
+  "rescore_check": {
+    "A-T1_max_abs_diff": 0.0,
+    "A-T2_max_abs_diff": 0.0,
+    "A-REPLAY_levels_match": {
+      "full": 1.0,
+      "saving": 1.0
+    },
+    "status": "PASS"
+  },
+  "declaration": "tại thời điểm đóng băng, test và stress chưa từng được dùng để chọn cấu hình, chọn seed hay hiệu chuẩn ngưỡng"
+}

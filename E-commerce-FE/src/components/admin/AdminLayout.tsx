@@ -16,6 +16,7 @@ import {
 	Store,
 	CardGiftcard,
 	Star,
+	Security,
 } from "@mui/icons-material";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
@@ -113,6 +114,11 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
 			key: "/admin/store-locations",
 			icon: <Store sx={{ fontSize: 18 }} />,
 			label: <Link to="/admin/store-locations">Địa chỉ Cửa hàng</Link>,
+		},
+		{
+			key: "/admin/security",
+			icon: <Security sx={{ fontSize: 18 }} />,
+			label: <Link to="/admin/security">Giám sát An ninh</Link>,
 		},
 	];
 

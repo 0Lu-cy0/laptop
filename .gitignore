@@ -1,4 +1,11 @@
 
-
 # secrets — never commit
 .env
+
+# runtime + build artifacts
+E-commerce-FE/build/
+build/
+dump.rdb
+__pycache__/
+*.pyc
+snapshot_windows.jsonl

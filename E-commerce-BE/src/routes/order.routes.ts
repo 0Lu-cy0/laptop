@@ -3,6 +3,7 @@ import * as orderController from "../controllers/order.controller";
 import { authMiddleware } from "../middleware/auth.middleware";
 import { checkUserActiveStatus } from "../middleware/userStatus.middleware";
 import { adminMiddleware } from "../middleware/admin.middleware";
+import { stepupGate } from "../middleware/stepupGate";
 import asyncHandler from "../utils/asyncHandler";
 
 const router = Router();
@@ -95,7 +96,7 @@ router.use(checkUserActiveStatus);
  *       401:
  *         description: Chưa đăng nhập
  */
-router.post("/buy-now", asyncHandler(orderController.buyNow));
+router.post("/buy-now", stepupGate, asyncHandler(orderController.buyNow)); // YC4: cong step-up (S9)
 
 /**
  * @swagger
@@ -163,7 +164,7 @@ router.post("/buy-now", asyncHandler(orderController.buyNow));
  *       400:
  *         description: Lỗi validation
  */
-router.post("/from-selected-items", asyncHandler(orderController.createOrderFromSelectedItems));
+router.post("/from-selected-items", stepupGate, asyncHandler(orderController.createOrderFromSelectedItems)); // YC4: cong step-up (S9)
 
 /**
  * @swagger

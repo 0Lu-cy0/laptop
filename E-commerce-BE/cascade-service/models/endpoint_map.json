@@ -1,0 +1,586 @@
+{
+ "source": "work/yc2/config/endpoint_map_v4.json (trích)",
+ "endpoint_map": {
+  "POST /api/auth/v1/register": 1,
+  "POST /api/auth/v1/login": 2,
+  "POST /api/auth/v1/google": 3,
+  "POST /api/auth/v1/logout": 4,
+  "POST /api/auth/v1/refresh": 5,
+  "POST /api/auth/v1/forgot-password": 6,
+  "POST /api/auth/v1/reset-password": 7,
+  "GET /api/users/myprofile": 8,
+  "PUT /api/users/update-profile": 9,
+  "GET /api/users/default-address": 10,
+  "PUT /api/users/change-password": 11,
+  "GET /api/users/addresses": 12,
+  "POST /api/users/addresses": 13,
+  "PUT /api/users/addresses/:id": 14,
+  "DELETE /api/users/addresses/:id": 15,
+  "GET /api/users/reviews": 16,
+  "GET /api/users/admin/getAllUsers": 17,
+  "PUT /api/users/admin/users/:id/status": 18,
+  "GET /api/users/avatar/history": 19,
+  "GET /api/users/:id": 20,
+  "GET /api/products": 21,
+  "GET /api/products/featured": 22,
+  "GET /api/products/new-arrivals": 23,
+  "GET /api/products/best-sellers": 24,
+  "GET /api/products/slug/:slug": 25,
+  "GET /api/products/:id": 26,
+  "POST /api/products": 27,
+  "PUT /api/products/:id": 28,
+  "DELETE /api/products/:id": 29,
+  "POST /api/products/:id/images": 30,
+  "DELETE /api/products/:id/images/:imageId": 31,
+  "GET /api/cart": 32,
+  "GET /api/cart/summary": 33,
+  "POST /api/cart/items": 34,
+  "POST /api/cart/items/bulk": 35,
+  "PUT /api/cart/items/:itemId": 36,
+  "DELETE /api/cart/items/:itemId": 37,
+  "DELETE /api/cart/clear": 38,
+  "POST /api/orders/buy-now": 39,
+  "POST /api/orders/from-selected-items": 40,
+  "GET /api/orders/my-orders": 41,
+  "GET /api/orders/:orderId": 42,
+  "GET /api/orders/number/:orderNumber": 43,
+  "PUT /api/orders/:orderId/cancel": 44,
+  "PUT /api/orders/:orderId/shipping-address": 45,
+  "GET /api/orders/admin/all": 46,
+  "PUT /api/orders/admin/:orderId/status": 47,
+  "PUT /api/orders/admin/:orderId/payment-status": 48,
+  "GET /api/orders/admin/:orderId": 49,
+  "POST /api/orders/:orderNumber/resend-email": 50,
+  "PUT /api/orders/admin/:orderId/cancel": 51,
+  "POST /api/payment": 52,
+  "GET /api/payment/:orderNumber": 53,
+  "GET /api/payment/status/:orderNumber": 54,
+  "POST /api/payment/momo/callback": 55,
+  "POST /api/payment/momo/manual-callback/:orderNumber": 56,
+  "GET /api/payment/momo/return": 57,
+  "POST /api/payment/momo/create": 58,
+  "GET /api/payment/confirm-from-return": 59,
+  "GET /api/payment/admin/all": 60,
+  "GET /api/payment/admin/:id": 61,
+  "PUT /api/payment/admin/:id": 62,
+  "GET /api/payment/admin/statistics": 63,
+  "GET /api/coupons/available": 64,
+  "GET /api/coupons": 65,
+  "GET /api/coupons/:id": 66,
+  "POST /api/coupons": 67,
+  "PUT /api/coupons/:id": 68,
+  "DELETE /api/coupons/:id": 69,
+  "GET /api/coupons/validate": 70,
+  "POST /api/coupons/apply": 71,
+  "POST /api/coupons/remove": 72,
+  "POST /api/coupons/suggestions": 73,
+  "POST /api/reviews": 74,
+  "PUT /api/reviews/:id": 75,
+  "DELETE /api/reviews/:id": 76,
+  "GET /api/reviews/my": 77,
+  "GET /api/reviews/products-to-review": 78,
+  "POST /api/reviews/:id/like": 79,
+  "GET /api/reviews/product/:productId": 80,
+  "GET /api/reviews/product/:productId/stats": 81,
+  "GET /api/reviews/admin/all": 82,
+  "PUT /api/reviews/admin/:id/action": 83,
+  "DELETE /api/reviews/admin/:id": 84,
+  "GET /api/notifications": 85,
+  "PUT /api/notifications/:notificationId/read": 86,
+  "PUT /api/notifications/mark-all-read": 87,
+  "DELETE /api/notifications/:notificationId": 88,
+  "DELETE /api/notifications/delete-all-read": 89,
+  "GET /api/notifications/stats": 90,
+  "POST /api/notifications/admin": 91,
+  "POST /api/notifications/admin/bulk-send": 92,
+  "GET /api/notifications/admin/all": 93,
+  "PUT /api/notifications/admin/:notificationId": 94,
+  "DELETE /api/notifications/admin/:notificationId": 95,
+  "GET /api/banners": 96,
+  "GET /api/banners/:id": 97,
+  "POST /api/banners": 98,
+  "PUT /api/banners/:id": 99,
+  "DELETE /api/banners/:id": 100,
+  "GET /api/brands": 101,
+  "GET /api/brands/slug/:slug": 102,
+  "GET /api/brands/simple": 103,
+  "GET /api/brands/:id": 104,
+  "POST /api/brands": 105,
+  "PUT /api/brands/:id": 106,
+  "DELETE /api/brands/:id": 107,
+  "GET /api/categories/simple": 108,
+  "GET /api/categories": 109,
+  "GET /api/categories/slug/:slug": 110,
+  "GET /api/categories/:id": 111,
+  "POST /api/categories": 112,
+  "PUT /api/categories/:id": 113,
+  "DELETE /api/categories/:id": 114,
+  "POST /api/shipping/calculate": 115,
+  "POST /api/shipping/calculate-coordinates": 116,
+  "GET /api/store-locations": 117,
+  "GET /api/store-locations/main": 118,
+  "GET /api/store-locations/admin/all": 119,
+  "POST /api/store-locations/admin": 120,
+  "GET /api/store-locations/admin/:id": 121,
+  "PUT /api/store-locations/admin/:id": 122,
+  "DELETE /api/store-locations/admin/:id": 123
+ },
+ "scoring_set_w2_ids": [
+  9,
+  11,
+  13,
+  14,
+  15,
+  20,
+  34,
+  35,
+  39,
+  40,
+  42,
+  44,
+  45,
+  52,
+  53,
+  58,
+  59,
+  71,
+  72,
+  74,
+  75,
+  76,
+  86,
+  88
+ ],
+ "sensitive_set": [
+  [
+   "PUT",
+   "/api/users/update-profile"
+  ],
+  [
+   "PUT",
+   "/api/users/change-password"
+  ],
+  [
+   "POST",
+   "/api/users/addresses"
+  ],
+  [
+   "PUT",
+   "/api/users/addresses/:id"
+  ],
+  [
+   "DELETE",
+   "/api/users/addresses/:id"
+  ],
+  [
+   "GET",
+   "/api/users/:id"
+  ],
+  [
+   "POST",
+   "/api/cart/items"
+  ],
+  [
+   "POST",
+   "/api/cart/items/bulk"
+  ],
+  [
+   "POST",
+   "/api/orders/buy-now"
+  ],
+  [
+   "POST",
+   "/api/orders/from-selected-items"
+  ],
+  [
+   "GET",
+   "/api/orders/:orderId"
+  ],
+  [
+   "PUT",
+   "/api/orders/:orderId/cancel"
+  ],
+  [
+   "PUT",
+   "/api/orders/:orderId/shipping-address"
+  ],
+  [
+   "POST",
+   "/api/payment"
+  ],
+  [
+   "GET",
+   "/api/payment/:orderNumber"
+  ],
+  [
+   "POST",
+   "/api/payment/momo/create"
+  ],
+  [
+   "GET",
+   "/api/payment/confirm-from-return"
+  ],
+  [
+   "POST",
+   "/api/coupons/apply"
+  ],
+  [
+   "POST",
+   "/api/coupons/remove"
+  ],
+  [
+   "POST",
+   "/api/reviews"
+  ],
+  [
+   "PUT",
+   "/api/reviews/:id"
+  ],
+  [
+   "DELETE",
+   "/api/reviews/:id"
+  ],
+  [
+   "PUT",
+   "/api/notifications/:notificationId/read"
+  ],
+  [
+   "DELETE",
+   "/api/notifications/:notificationId"
+  ],
+  [
+   "GET",
+   "/api/users/admin/getAllUsers"
+  ],
+  [
+   "PUT",
+   "/api/users/admin/users/:id/status"
+  ],
+  [
+   "POST",
+   "/api/products"
+  ],
+  [
+   "PUT",
+   "/api/products/:id"
+  ],
+  [
+   "DELETE",
+   "/api/products/:id"
+  ],
+  [
+   "POST",
+   "/api/products/:id/images"
+  ],
+  [
+   "DELETE",
+   "/api/products/:id/images/:imageId"
+  ],
+  [
+   "GET",
+   "/api/orders/admin/all"
+  ],
+  [
+   "PUT",
+   "/api/orders/admin/:orderId/status"
+  ],
+  [
+   "PUT",
+   "/api/orders/admin/:orderId/payment-status"
+  ],
+  [
+   "GET",
+   "/api/orders/admin/:orderId"
+  ],
+  [
+   "PUT",
+   "/api/orders/admin/:orderId/cancel"
+  ],
+  [
+   "GET",
+   "/api/payment/admin/all"
+  ],
+  [
+   "GET",
+   "/api/payment/admin/:id"
+  ],
+  [
+   "PUT",
+   "/api/payment/admin/:id"
+  ],
+  [
+   "GET",
+   "/api/payment/admin/statistics"
+  ],
+  [
+   "POST",
+   "/api/coupons"
+  ],
+  [
+   "PUT",
+   "/api/coupons/:id"
+  ],
+  [
+   "DELETE",
+   "/api/coupons/:id"
+  ],
+  [
+   "GET",
+   "/api/reviews/admin/all"
+  ],
+  [
+   "PUT",
+   "/api/reviews/admin/:id/action"
+  ],
+  [
+   "DELETE",
+   "/api/reviews/admin/:id"
+  ],
+  [
+   "POST",
+   "/api/notifications/admin"
+  ],
+  [
+   "POST",
+   "/api/notifications/admin/bulk-send"
+  ],
+  [
+   "GET",
+   "/api/notifications/admin/all"
+  ],
+  [
+   "PUT",
+   "/api/notifications/admin/:notificationId"
+  ],
+  [
+   "DELETE",
+   "/api/notifications/admin/:notificationId"
+  ],
+  [
+   "POST",
+   "/api/banners"
+  ],
+  [
+   "PUT",
+   "/api/banners/:id"
+  ],
+  [
+   "DELETE",
+   "/api/banners/:id"
+  ],
+  [
+   "POST",
+   "/api/brands"
+  ],
+  [
+   "PUT",
+   "/api/brands/:id"
+  ],
+  [
+   "DELETE",
+   "/api/brands/:id"
+  ],
+  [
+   "POST",
+   "/api/categories"
+  ],
+  [
+   "PUT",
+   "/api/categories/:id"
+  ],
+  [
+   "DELETE",
+   "/api/categories/:id"
+  ],
+  [
+   "GET",
+   "/api/store-locations/admin/all"
+  ],
+  [
+   "POST",
+   "/api/store-locations/admin"
+  ],
+  [
+   "GET",
+   "/api/store-locations/admin/:id"
+  ],
+  [
+   "PUT",
+   "/api/store-locations/admin/:id"
+  ],
+  [
+   "DELETE",
+   "/api/store-locations/admin/:id"
+  ],
+  [
+   "POST",
+   "/api/payment/momo/manual-callback/:orderNumber"
+  ]
+ ],
+ "admin_set": [
+  [
+   "GET",
+   "/api/users/admin/getAllUsers"
+  ],
+  [
+   "PUT",
+   "/api/users/admin/users/:id/status"
+  ],
+  [
+   "POST",
+   "/api/products"
+  ],
+  [
+   "PUT",
+   "/api/products/:id"
+  ],
+  [
+   "DELETE",
+   "/api/products/:id"
+  ],
+  [
+   "POST",
+   "/api/products/:id/images"
+  ],
+  [
+   "DELETE",
+   "/api/products/:id/images/:imageId"
+  ],
+  [
+   "GET",
+   "/api/orders/admin/all"
+  ],
+  [
+   "PUT",
+   "/api/orders/admin/:orderId/status"
+  ],
+  [
+   "PUT",
+   "/api/orders/admin/:orderId/payment-status"
+  ],
+  [
+   "GET",
+   "/api/orders/admin/:orderId"
+  ],
+  [
+   "PUT",
+   "/api/orders/admin/:orderId/cancel"
+  ],
+  [
+   "GET",
+   "/api/payment/admin/all"
+  ],
+  [
+   "GET",
+   "/api/payment/admin/:id"
+  ],
+  [
+   "PUT",
+   "/api/payment/admin/:id"
+  ],
+  [
+   "GET",
+   "/api/payment/admin/statistics"
+  ],
+  [
+   "POST",
+   "/api/coupons"
+  ],
+  [
+   "PUT",
+   "/api/coupons/:id"
+  ],
+  [
+   "DELETE",
+   "/api/coupons/:id"
+  ],
+  [
+   "GET",
+   "/api/reviews/admin/all"
+  ],
+  [
+   "PUT",
+   "/api/reviews/admin/:id/action"
+  ],
+  [
+   "DELETE",
+   "/api/reviews/admin/:id"
+  ],
+  [
+   "POST",
+   "/api/notifications/admin"
+  ],
+  [
+   "POST",
+   "/api/notifications/admin/bulk-send"
+  ],
+  [
+   "GET",
+   "/api/notifications/admin/all"
+  ],
+  [
+   "PUT",
+   "/api/notifications/admin/:notificationId"
+  ],
+  [
+   "DELETE",
+   "/api/notifications/admin/:notificationId"
+  ],
+  [
+   "POST",
+   "/api/banners"
+  ],
+  [
+   "PUT",
+   "/api/banners/:id"
+  ],
+  [
+   "DELETE",
+   "/api/banners/:id"
+  ],
+  [
+   "POST",
+   "/api/brands"
+  ],
+  [
+   "PUT",
+   "/api/brands/:id"
+  ],
+  [
+   "DELETE",
+   "/api/brands/:id"
+  ],
+  [
+   "POST",
+   "/api/categories"
+  ],
+  [
+   "PUT",
+   "/api/categories/:id"
+  ],
+  [
+   "DELETE",
+   "/api/categories/:id"
+  ],
+  [
+   "GET",
+   "/api/store-locations/admin/all"
+  ],
+  [
+   "POST",
+   "/api/store-locations/admin"
+  ],
+  [
+   "GET",
+   "/api/store-locations/admin/:id"
+  ],
+  [
+   "PUT",
+   "/api/store-locations/admin/:id"
+  ],
+  [
+   "DELETE",
+   "/api/store-locations/admin/:id"
+  ]
+ ]
+}

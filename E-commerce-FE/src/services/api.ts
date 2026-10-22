@@ -33,6 +33,16 @@ api.interceptors.response.use(
 
 		// Nếu lỗi 401 và chưa retry
 		if (error.response?.status === 401 && !originalRequest._retry) {
+			// YC4 (S9): 401 STEPUP_REQUIRED -> chuyen toi trang xac thuc lai.
+			// Guard pathname !== "/stepup" chong loop redirect khi da o trang step-up.
+			// Dat truoc logic refresh: token van hop le, chi phien bi gan co.
+			if (
+				(error.response?.data as any)?.code === "STEPUP_REQUIRED" &&
+				window.location.pathname !== "/stepup"
+			) {
+				window.location.href = "/stepup";
+				return Promise.reject(error);
+			}
 			// Nếu request là từ auth endpoints (login, register, refresh) thì không xử lý
 			if (
 				originalRequest.url?.includes("/auth/v1/login") ||

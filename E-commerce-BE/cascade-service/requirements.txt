@@ -1,0 +1,5 @@
+# cascade-service — ghim đúng freeze_manifest_v4.json (artifact_version cascade_v4.1)
+# Python 3.12. torch bản CPU-only (sidecar không cần GPU).
+numpy==2.5.3
+scikit-learn==1.9.1
+torch==2.14.1+cpu --index-url https://download.pytorch.org/whl/cpu
