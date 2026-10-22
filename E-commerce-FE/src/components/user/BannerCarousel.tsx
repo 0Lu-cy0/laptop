@@ -38,6 +38,12 @@ const BannerOverlay = styled.div`
 const BannerCarousel: React.FC = () => {
 	const { banners, loading, error } = useActiveBanners();
 	const shouldReduceMotion = useReducedMotion();
+	const scrollToProducts = (e: React.MouseEvent<HTMLAnchorElement>) => {
+		e.preventDefault();
+		document.getElementById("products-section")?.scrollIntoView({
+			behavior: shouldReduceMotion ? "auto" : "smooth",
+		});
+	};
 	const duration = (seconds: number) => (shouldReduceMotion ? 0 : seconds);
 
 	
@@ -136,7 +142,7 @@ const BannerCarousel: React.FC = () => {
 						Khám phá bộ sưu tập laptop cao cấp với công nghệ tiên tiến nhất
 					</Text>
 					<motion.a
-						href="#products"
+						href="#products-section" onClick={scrollToProducts}
 						whileHover={shouldReduceMotion ? undefined : { scale: 1.05, y: -2 }}
 						whileTap={shouldReduceMotion ? undefined : { scale: 0.98 }}
 						style={{
@@ -278,7 +284,7 @@ const BannerCarousel: React.FC = () => {
 									</motion.div>
 
 									<motion.a
-										href="#products"
+										href="#products-section" onClick={scrollToProducts}
 										initial={{ opacity: 0, y: 10 }}
 										animate={{ opacity: 1, y: 0 }}
 										transition={{ duration: duration(0.6), delay: duration(0.6) }}
