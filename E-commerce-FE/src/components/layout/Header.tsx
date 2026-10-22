@@ -13,7 +13,7 @@ import StarIcon from "@mui/icons-material/Star";
 import { motion, useReducedMotion } from "framer-motion";
 import { useAuth } from "../../contexts/AuthContext";
 import { useCart } from "../../contexts/CartContext";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { colors, gradients, shadows, transitions } from "../../theme/tokens";
 
 const { Header: AntHeader } = Layout;
@@ -27,6 +27,7 @@ const Header: React.FC<HeaderProps> = ({ onMenuToggle, showMenuButton }) => {
 	const { user, logout } = useAuth();
 	const { getTotalItems } = useCart();
 	const navigate = useNavigate();
+	const location = useLocation();
 	const [searchFocused, setSearchFocused] = useState(false);
 	const [searchValue, setSearchValue] = useState("");
 	const [scrolled, setScrolled] = useState(false);
@@ -39,8 +40,25 @@ const Header: React.FC<HeaderProps> = ({ onMenuToggle, showMenuButton }) => {
 		return () => window.removeEventListener("scroll", onScroll);
 	}, []);
 
-	const handleLogoClick = () => {
-		navigate("/");
+	const isHomeRoute =
+		location.pathname === "/" || location.pathname === "/home" || location.pathname === "/products";
+
+	const handleHomeClick = () => {
+		if (isHomeRoute) {
+			window.scrollTo({ top: 0, behavior: shouldReduceMotion ? "auto" : "smooth" });
+		} else {
+			navigate("/");
+		}
+	};
+
+	const handleProductsClick = () => {
+		if (isHomeRoute) {
+			document.getElementById("products-section")?.scrollIntoView({
+				behavior: shouldReduceMotion ? "auto" : "smooth",
+			});
+		} else {
+			navigate("/", { state: { scrollToProducts: true } });
+		}
 	};
 
 	const handleSearch = (value: string) => {
@@ -149,7 +167,7 @@ const Header: React.FC<HeaderProps> = ({ onMenuToggle, showMenuButton }) => {
 					}}
 				>
 					<div
-						onClick={handleLogoClick}
+						onClick={handleHomeClick}
 						className="hdr-logo"
 						style={{
 							display: "flex",
@@ -215,7 +233,7 @@ const Header: React.FC<HeaderProps> = ({ onMenuToggle, showMenuButton }) => {
 							<Button
 								type="text"
 								icon={<HomeIcon sx={{ fontSize: 18 }} />}
-								onClick={() => navigate("/")}
+								onClick={handleHomeClick}
 								className="hdr-nav-btn"
 								style={{
 									color: colors.text.secondary,
@@ -233,7 +251,7 @@ const Header: React.FC<HeaderProps> = ({ onMenuToggle, showMenuButton }) => {
 							<Button
 								type="text"
 								icon={<ShoppingBagIcon sx={{ fontSize: 18 }} />}
-								onClick={() => navigate("/products")}
+								onClick={handleProductsClick}
 								className="hdr-nav-btn"
 								style={{
 									color: colors.text.secondary,

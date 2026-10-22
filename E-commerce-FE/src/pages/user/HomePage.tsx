@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Row, Col, Pagination, Card, Spin, Alert, Typography, Button, Divider } from "antd";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
@@ -16,7 +16,7 @@ import LaptopCard from "../../components/user/LaptopCard";
 import LaptopFilters from "../../components/user/LaptopFilters";
 import BannerCarousel from "../../components/user/BannerCarousel";
 import { useLaptops } from "../../hooks/useLaptops";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import styled from "@emotion/styled";
 import { tokens } from "../../theme/tokens";
 
@@ -205,6 +205,21 @@ const HomePage: React.FC = () => {
 	const shouldReduceMotion = useReducedMotion();
 	const duration = (seconds: number) => (shouldReduceMotion ? 0 : seconds);
 	const [searchParams, setSearchParams] = useSearchParams();
+	const location = useLocation();
+	const didScrollToProducts = useRef(false);
+
+	useEffect(() => {
+		if (didScrollToProducts.current) return;
+		const wantScroll =
+			location.pathname === "/products" ||
+			(location.state as { scrollToProducts?: boolean } | null)?.scrollToProducts;
+		if (!wantScroll) return;
+		didScrollToProducts.current = true;
+		const timer = setTimeout(() => {
+			document.getElementById("products-section")?.scrollIntoView({ behavior: "auto" });
+		}, 80);
+		return () => clearTimeout(timer);
+	}, [location]);
 	const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
 	const [showFilters, setShowFilters] = useState(true);
 	const [filters, setFilters] = useState({
@@ -257,7 +272,7 @@ const HomePage: React.FC = () => {
 					<BannerCarousel />
 				</HeroSection>
 
-				<FeatureSection>
+				<FeatureSection id="products-section" style={{ scrollMarginTop: "76px" }}>
 					<div style={{ maxWidth: "1400px", margin: "0 auto", padding: "0 24px" }}>
 						<SectionHeader>
 							<motion.div
