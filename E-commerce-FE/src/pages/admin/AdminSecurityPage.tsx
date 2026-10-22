@@ -247,7 +247,7 @@ const AdminSecurityPage: React.FC = () => {
 				<Grid container spacing={2} sx={{ mb: 2 }}>
 					{/* Dòng quyết định mới nhất */}
 					<Grid item xs={12} md={4}>
-						<Card sx={{ height: "100%", borderRadius: tokens.radius.lg }}>
+						<Card sx={{ height: "100%" }}>
 							<CardContent>
 								<Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1.5 }}>
 									<TimelineIcon sx={{ color: tokens.colors.info.main }} aria-hidden />
@@ -293,7 +293,7 @@ const AdminSecurityPage: React.FC = () => {
 
 					{/* Thống kê nhanh */}
 					<Grid item xs={12} md={8}>
-						<Card sx={{ height: "100%", borderRadius: tokens.radius.lg }}>
+						<Card sx={{ height: "100%" }}>
 							<CardContent>
 								<Typography variant="subtitle1" sx={{ fontWeight: tokens.typography.fontWeight.semiBold, color: tokens.colors.text.primary, mb: 1.5 }}>
 									Tổng quan phiên bị gắn cờ
@@ -335,7 +335,7 @@ const AdminSecurityPage: React.FC = () => {
 				</Grid>
 
 				{/* Bảng phiên bị gắn cờ */}
-				<Card sx={{ borderRadius: tokens.radius.lg }}>
+				<Card>
 					<CardContent>
 						<Typography variant="subtitle1" sx={{ fontWeight: tokens.typography.fontWeight.semiBold, color: tokens.colors.text.primary, mb: 1.5 }}>
 							Phiên bị gắn cờ step-up
@@ -356,7 +356,7 @@ const AdminSecurityPage: React.FC = () => {
 								description="Mọi phiên khách hàng đang hoạt động bình thường, hoặc chưa có quyết định BLOCK nào từ cascade."
 							/>
 						) : (
-							<TableContainer component={Paper} elevation={0} sx={{ overflowX: "auto", border: `1px solid ${tokens.colors.divider}`, borderRadius: tokens.radius.md }}>
+							<TableContainer component={Paper} elevation={0} sx={{ overflowX: "auto", border: `1px solid ${tokens.colors.divider}` }}>
 								<Table aria-label="Bảng phiên bị gắn cờ">
 									<TableHead>
 										<TableRow sx={{ backgroundColor: tokens.colors.surface.variant }}>

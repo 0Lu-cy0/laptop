@@ -12,7 +12,7 @@ const EmptyWrapper = styled(motion.div)`
 	padding: 4rem 2rem;
 	text-align: center;
 	background: var(--surface);
-	border-radius: var(--radius-xl);
+	border-radius: var(--radius-md);
 	border: 2px dashed var(--border);
 `;
 
