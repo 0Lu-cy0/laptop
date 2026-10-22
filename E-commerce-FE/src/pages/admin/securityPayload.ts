@@ -11,6 +11,7 @@ export interface FlaggedSession {
 
 export interface DecisionRow {
 	session_id?: string;
+	user_id?: string | null;
 	s1?: number | null;
 	s2?: number | null;
 	level?: string;
