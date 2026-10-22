@@ -54,14 +54,14 @@ const BuyNowCartForm: React.FC<BuyNowCartFormProps> = ({
 	const [checkingAddress, setCheckingAddress] = useState(true);
 	const navigate = useNavigate();
 
-	// Check for default address on mount
+	
 	useEffect(() => {
 		const checkDefaultAddress = async () => {
 			try {
 				const address = await userService.getDefaultAddress();
 				if (!address) {
 					toast.error("Bạn chưa có địa chỉ mặc định. Vui lòng thêm địa chỉ trước!");
-					// Redirect to profile/addresses page after 2s
+					
 					setTimeout(() => {
 						navigate("/profile", { state: { tab: "addresses", returnTo: "/buy-now-cart" } });
 					}, 2000);
@@ -92,12 +92,12 @@ const BuyNowCartForm: React.FC<BuyNowCartFormProps> = ({
 	});
 
 	const shippingFee = 50000;
-	const taxRate = 0.1; // 10%
+	const taxRate = 0.1; 
 	const subtotal = totalPrice - discountAmount;
 	const taxAmount = Math.round(subtotal * taxRate);
 	const finalTotal = subtotal + shippingFee + taxAmount;
 
-	// Check payment status after MoMo redirect
+	
 	const checkPaymentStatus = async (orderNumber: string) => {
 		try {
 			const response = await fetch(`http://localhost:3052/api/payment/status/${orderNumber}`, {
@@ -106,13 +106,13 @@ const BuyNowCartForm: React.FC<BuyNowCartFormProps> = ({
 			const result = await response.json();
 
 			if (result.data.paymentStatus === "COMPLETED" && result.data.status === "CONFIRMED") {
-				// Thanh toán thành công - redirect đến success page
+				
 				window.location.href = `/order-success/${orderNumber}`;
 			} else if (result.data.paymentStatus === "FAILED") {
-				// Thanh toán thất bại
+				
 				window.location.href = `/order-failed/${orderNumber}`;
 			} else {
-				// Vẫn đang pending - tiếp tục check
+				
 				setTimeout(() => checkPaymentStatus(orderNumber), 2000);
 			}
 		} catch (error) {
@@ -129,7 +129,7 @@ const BuyNowCartForm: React.FC<BuyNowCartFormProps> = ({
 				return;
 			}
 
-			// Tạo order từ cartItemIds (dùng API /orders/from-selected-items)
+			
 			const orderData = {
 				cartItemIds: cartItems.map((item) => item.id),
 				shippingAddress: defaultAddress.streetAddress,
@@ -143,13 +143,11 @@ const BuyNowCartForm: React.FC<BuyNowCartFormProps> = ({
 				...(data.couponCode && { couponCode: data.couponCode }),
 			};
 
-			console.log("📦 Sending cart order data:", orderData);
 
-			// Import orderService nếu chưa có
+			
 			const { orderService } = await import("../../services/orderService");
 			const result = await orderService.createOrderFromSelectedItems(orderData);
 
-			console.log("✅ Cart order result:", result);
 
 			setOrderResult({
 				success: true,
@@ -161,14 +159,14 @@ const BuyNowCartForm: React.FC<BuyNowCartFormProps> = ({
 				},
 			});
 
-			// Nếu là MOMO và có paymentUrl thì redirect
+			
 			if (data.paymentMethod === "MOMO" && result.paymentUrl) {
 				toast.success("Đang chuyển đến trang thanh toán MOMO...");
 				setTimeout(() => {
 					window.location.href = result.paymentUrl!;
 				}, 1000);
 			} else {
-				// COD
+				
 				toast.success("Đặt hàng thành công!");
 				setTimeout(() => {
 					navigate("/orders");
@@ -237,7 +235,7 @@ const BuyNowCartForm: React.FC<BuyNowCartFormProps> = ({
 		);
 	}
 
-	// Show loading while checking address
+	
 	if (checkingAddress) {
 		return (
 			<Card sx={{ maxWidth: 600, mx: "auto", mt: 4 }}>
@@ -249,7 +247,7 @@ const BuyNowCartForm: React.FC<BuyNowCartFormProps> = ({
 		);
 	}
 
-	// If no default address, show error (will redirect automatically)
+	
 	if (!defaultAddress) {
 		return (
 			<Card sx={{ maxWidth: 600, mx: "auto", mt: 4 }}>
@@ -269,7 +267,6 @@ const BuyNowCartForm: React.FC<BuyNowCartFormProps> = ({
 					Mua ngay từ giỏ hàng
 				</Typography>
 
-				{/* Cart Items Summary */}
 				<Box sx={{ mb: 3 }}>
 					<Typography variant="h6" gutterBottom>
 						Sản phẩm đã chọn ({cartItems.length})
@@ -302,7 +299,6 @@ const BuyNowCartForm: React.FC<BuyNowCartFormProps> = ({
 					</List>
 				</Box>
 
-				{/* Shipping Address */}
 				<Box sx={{ mb: 3, p: 2, bgcolor: "background.default", borderRadius: 1 }}>
 					<Typography variant="h6" gutterBottom>
 						Địa chỉ giao hàng
@@ -327,7 +323,6 @@ const BuyNowCartForm: React.FC<BuyNowCartFormProps> = ({
 
 				<Box component="form" onSubmit={handleSubmit(onSubmit)}>
 					<Grid container spacing={3}>
-						{/* Payment Method */}
 						<Grid item xs={12}>
 							<Typography variant="subtitle1" gutterBottom>
 								Phương thức thanh toán
@@ -354,7 +349,6 @@ const BuyNowCartForm: React.FC<BuyNowCartFormProps> = ({
 							/>
 						</Grid>
 
-						{/* Coupon */}
 						<Grid item xs={12} sm={6}>
 							<Controller
 								name="couponCode"
@@ -370,7 +364,6 @@ const BuyNowCartForm: React.FC<BuyNowCartFormProps> = ({
 							/>
 						</Grid>
 
-						{/* Notes */}
 						<Grid item xs={12}>
 							<Controller
 								name="notes"
@@ -391,7 +384,6 @@ const BuyNowCartForm: React.FC<BuyNowCartFormProps> = ({
 
 					<Divider sx={{ my: 3 }} />
 
-					{/* Order Summary */}
 					<Box sx={{ mb: 3 }}>
 						<Typography variant="h6" gutterBottom>
 							Tóm tắt đơn hàng
@@ -431,7 +423,6 @@ const BuyNowCartForm: React.FC<BuyNowCartFormProps> = ({
 						</Box>
 					</Box>
 
-					{/* Submit Button */}
 					<Button
 						type="submit"
 						variant="contained"

@@ -4,9 +4,7 @@ import { CreateNotificationDto, UpdateNotificationDto, SendBulkNotificationDto }
 import ApiResponse from "../dto/res/api.response";
 import asyncHandler from "../utils/asyncHandler";
 
-// CLIENT ENDPOINTS
 
-// Lấy notifications của user hiện tại
 export const getMyNotifications = asyncHandler(async (req: Request, res: Response) => {
 	const userId = (req as any).user?.userId;
 	const { page = 1, limit = 20, unreadOnly = false } = req.query;
@@ -21,7 +19,6 @@ export const getMyNotifications = asyncHandler(async (req: Request, res: Respons
 	return res.json(ApiResponse.success(result, "Notifications retrieved successfully"));
 });
 
-// Đánh dấu notification đã đọc
 export const markNotificationAsRead = asyncHandler(async (req: Request, res: Response) => {
 	const { notificationId } = req.params;
 	const userId = (req as any).user?.userId;
@@ -31,7 +28,6 @@ export const markNotificationAsRead = asyncHandler(async (req: Request, res: Res
 	return res.json(ApiResponse.success(notification, "Notification marked as read"));
 });
 
-// Đánh dấu tất cả notifications đã đọc
 export const markAllNotificationsAsRead = asyncHandler(async (req: Request, res: Response) => {
 	const userId = (req as any).user?.userId;
 
@@ -40,7 +36,6 @@ export const markAllNotificationsAsRead = asyncHandler(async (req: Request, res:
 	return res.json(ApiResponse.success(result, "All notifications marked as read"));
 });
 
-// Xóa notification
 export const deleteNotification = asyncHandler(async (req: Request, res: Response) => {
 	const { notificationId } = req.params;
 	const userId = (req as any).user?.userId;
@@ -50,7 +45,6 @@ export const deleteNotification = asyncHandler(async (req: Request, res: Respons
 	return res.json(ApiResponse.success(null, "Notification deleted successfully"));
 });
 
-// Xóa tất cả notifications đã đọc
 export const deleteAllReadNotifications = asyncHandler(async (req: Request, res: Response) => {
 	const userId = (req as any).user?.userId;
 
@@ -59,7 +53,6 @@ export const deleteAllReadNotifications = asyncHandler(async (req: Request, res:
 	return res.json(ApiResponse.success(result, "All read notifications deleted"));
 });
 
-// Lấy thống kê notifications của user
 export const getMyNotificationStats = asyncHandler(async (req: Request, res: Response) => {
 	const userId = (req as any).user?.userId;
 
@@ -68,9 +61,7 @@ export const getMyNotificationStats = asyncHandler(async (req: Request, res: Res
 	return res.json(ApiResponse.success(stats, "Notification stats retrieved successfully"));
 });
 
-// ADMIN ENDPOINTS
 
-// Tạo notification (Admin)
 export const createNotification = asyncHandler(async (req: Request, res: Response) => {
 	const data: CreateNotificationDto = req.body;
 
@@ -79,7 +70,6 @@ export const createNotification = asyncHandler(async (req: Request, res: Respons
 	return res.status(201).json(ApiResponse.success(notification, "Notification created successfully"));
 });
 
-// Gửi notification cho nhiều users (Admin)
 export const sendBulkNotification = asyncHandler(async (req: Request, res: Response) => {
 	const data: SendBulkNotificationDto = req.body;
 
@@ -88,7 +78,6 @@ export const sendBulkNotification = asyncHandler(async (req: Request, res: Respo
 	return res.json(ApiResponse.success(result, "Bulk notification sent successfully"));
 });
 
-// Lấy tất cả notifications (Admin)
 export const getAllNotifications = asyncHandler(async (req: Request, res: Response) => {
 	const { page = 1, limit = 50, type, priority, isRead } = req.query;
 
@@ -103,7 +92,6 @@ export const getAllNotifications = asyncHandler(async (req: Request, res: Respon
 	return res.json(ApiResponse.success(result, "All notifications retrieved successfully"));
 });
 
-// Cập nhật notification (Admin)
 export const updateNotification = asyncHandler(async (req: Request, res: Response) => {
 	const { notificationId } = req.params;
 	const data: UpdateNotificationDto = req.body;
@@ -113,7 +101,6 @@ export const updateNotification = asyncHandler(async (req: Request, res: Respons
 	return res.json(ApiResponse.success(notification, "Notification updated successfully"));
 });
 
-// Xóa notification (Admin)
 export const deleteNotificationAdmin = asyncHandler(async (req: Request, res: Response) => {
 	const { notificationId } = req.params;
 

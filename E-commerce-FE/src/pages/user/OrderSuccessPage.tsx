@@ -15,7 +15,7 @@ const OrderSuccessPage: React.FC = () => {
 		const fetchOrderDetails = async () => {
 			try {
 				if (orderNumber) {
-					// Fetch order details by order number
+					
 					const response = await fetch(`http://localhost:3052/api/orders/number/${orderNumber}`, {
 						credentials: "include",
 					});

@@ -42,10 +42,10 @@ export const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
 
 	useEffect(() => {
 		if (user) {
-			// Chỉ load cart khi đã đăng nhập
+			
 			loadCart();
 		} else {
-			// Clear cart khi chưa đăng nhập hoặc đã logout
+			
 			setCart(null);
 			setSelectedItems(new Set());
 		}
@@ -57,7 +57,7 @@ export const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
 			setCart(cartData);
 		} catch (error) {
 			console.error("Error loading cart:", error);
-			// If error (user not authenticated), set empty cart
+			
 			setCart(null);
 		}
 	};
@@ -78,11 +78,11 @@ export const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
 			const updatedCart = await cartService.addToCart(productId, quantity);
 			setCart(updatedCart);
 
-			// Tìm item vừa thêm vào (item có productId trùng)
+			
 			const addedItem = updatedCart.items.find((item) => item.product.id === productId);
 
 			if (addedItem) {
-				// Clear selection cũ và chỉ select item mới
+				
 				setSelectedItems(new Set([addedItem.id]));
 			}
 

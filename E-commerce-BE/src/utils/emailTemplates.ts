@@ -1,4 +1,3 @@
-// src/utils/emailTemplates.ts
 
 export const getOTPEmailTemplate = (otp: string): string => {
 	return `

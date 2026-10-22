@@ -172,7 +172,6 @@ const LaptopTable: React.FC<LaptopTableProps> = ({ laptops, onEdit, onDelete, on
 				</Table>
 			</TableContainer>
 
-			{/* Delete Confirmation Dialog */}
 			<Dialog open={deleteDialogOpen} onClose={() => setDeleteDialogOpen(false)} maxWidth="sm" fullWidth>
 				<DialogTitle>Xác nhận xóa laptop</DialogTitle>
 				<DialogContent>

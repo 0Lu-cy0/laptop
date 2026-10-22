@@ -8,9 +8,6 @@ import ApiResponse from "../dto/res/api.response";
 class ReviewController {
 	private reviewService = new ReviewService();
 
-	/**
-	 * POST /api/reviews - Tạo review mới
-	 */
 	createReview = async (req: Request, res: Response, next: NextFunction) => {
 		try {
 			const userToken = (req as any).user;
@@ -28,9 +25,6 @@ class ReviewController {
 		}
 	};
 
-	/**
-	 * PUT /api/reviews/:id - Cập nhật review của user
-	 */
 	updateReview = async (req: Request, res: Response, next: NextFunction) => {
 		try {
 			const userToken = (req as any).user;
@@ -49,9 +43,6 @@ class ReviewController {
 		}
 	};
 
-	/**
-	 * DELETE /api/reviews/:id - Xóa review của user
-	 */
 	deleteReview = async (req: Request, res: Response, next: NextFunction) => {
 		try {
 			const userToken = (req as any).user;
@@ -70,9 +61,6 @@ class ReviewController {
 		}
 	};
 
-	/**
-	 * GET /api/reviews/my - Lấy reviews của user hiện tại
-	 */
 	getMyReviews = async (req: Request, res: Response, next: NextFunction) => {
 		try {
 			const userToken = (req as any).user;
@@ -92,9 +80,6 @@ class ReviewController {
 		}
 	};
 
-	/**
-	 * GET /api/reviews/products-to-review - Lấy sản phẩm user đã mua nhưng chưa review
-	 */
 	getProductsToReview = async (req: Request, res: Response, next: NextFunction) => {
 		try {
 			const userToken = (req as any).user;
@@ -112,9 +97,6 @@ class ReviewController {
 		}
 	};
 
-	/**
-	 * GET /api/reviews/product/:productId - Lấy reviews của sản phẩm (public)
-	 */
 	getProductReviews = async (req: Request, res: Response, next: NextFunction) => {
 		try {
 			const { productId } = req.params;
@@ -131,9 +113,6 @@ class ReviewController {
 		}
 	};
 
-	/**
-	 * GET /api/reviews/product/:productId/stats - Lấy thống kê reviews của sản phẩm
-	 */
 	getProductReviewStats = async (req: Request, res: Response, next: NextFunction) => {
 		try {
 			const { productId } = req.params;
@@ -145,9 +124,6 @@ class ReviewController {
 		}
 	};
 
-	/**
-	 * POST /api/reviews/:id/like - Like/unlike review
-	 */
 	likeReview = async (req: Request, res: Response, next: NextFunction) => {
 		try {
 			const { id } = req.params;
@@ -165,11 +141,7 @@ class ReviewController {
 		}
 	};
 
-	// ==================== ADMIN ENDPOINTS ====================
 
-	/**
-	 * GET /api/admin/reviews - Lấy tất cả reviews (admin)
-	 */
 	getAllReviews = async (req: Request, res: Response, next: NextFunction) => {
 		try {
 			const page = parseInt(req.query.page as string) || 1;
@@ -185,9 +157,6 @@ class ReviewController {
 		}
 	};
 
-	/**
-	 * PUT /api/admin/reviews/:id/action - Duyệt/từ chối review (admin)
-	 */
 	adminReviewAction = async (req: Request, res: Response, next: NextFunction) => {
 		try {
 			const userToken = (req as any).user;
@@ -211,9 +180,6 @@ class ReviewController {
 		}
 	};
 
-	/**
-	 * DELETE /api/admin/reviews/:id - Xóa review (admin)
-	 */
 	adminDeleteReview = async (req: Request, res: Response, next: NextFunction) => {
 		try {
 			const { id } = req.params;

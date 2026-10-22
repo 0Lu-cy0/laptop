@@ -22,7 +22,7 @@ import { tokens } from "../../theme/tokens";
 
 const { Title, Text } = Typography;
 
-/** Suy biến thể trong suốt từ một token màu hex — giữ tokens.ts là nguồn màu duy nhất. */
+
 const withAlpha = (hex: string, alpha: number): string => {
 	const h = hex.replace("#", "");
 	const r = parseInt(h.substring(0, 2), 16);
@@ -202,7 +202,6 @@ const PaginationWrapper = styled(motion.div)`
 `;
 
 const HomePage: React.FC = () => {
-	console.log("HomePage component loaded - App is starting at home page");
 	const shouldReduceMotion = useReducedMotion();
 	const duration = (seconds: number) => (shouldReduceMotion ? 0 : seconds);
 	const [searchParams, setSearchParams] = useSearchParams();
@@ -226,7 +225,7 @@ const HomePage: React.FC = () => {
 		const updatedFilters = { ...filters, ...newFilters, page: 1 };
 		setFilters(updatedFilters);
 
-		// Update URL params
+		
 		const params = new URLSearchParams();
 		Object.entries(updatedFilters).forEach(([key, value]) => {
 			if (value && key !== "page" && key !== "limit") {
@@ -254,12 +253,10 @@ const HomePage: React.FC = () => {
 	return (
 		<Layout>
 			<PageWrapper>
-				{/* Hero Banner */}
 				<HeroSection>
 					<BannerCarousel />
 				</HeroSection>
 
-				{/* Features Section */}
 				<FeatureSection>
 					<div style={{ maxWidth: "1400px", margin: "0 auto", padding: "0 24px" }}>
 						<SectionHeader>
@@ -366,7 +363,6 @@ const HomePage: React.FC = () => {
 					</div>
 				</FeatureSection>
 
-				{/* Products Section */}
 				<ProductsSection>
 					<div style={{ maxWidth: "1600px", margin: "0 auto", padding: "0 24px" }}>
 						<SectionHeader>
@@ -403,7 +399,6 @@ const HomePage: React.FC = () => {
 						</SectionHeader>
 
 						<Row gutter={[40, 40]}>
-							{/* Filters Sidebar */}
 							<AnimatePresence>
 								{showFilters && (
 									<Col xs={24} lg={6} xl={5}>
@@ -441,7 +436,6 @@ const HomePage: React.FC = () => {
 								)}
 							</AnimatePresence>
 
-							{/* Main Content */}
 							<Col xs={24} lg={showFilters ? 18 : 24} xl={showFilters ? 19 : 24}>
 								<motion.div layout transition={{ duration: duration(0.4) }}>
 									{loading ? (
@@ -527,7 +521,6 @@ const HomePage: React.FC = () => {
 										</motion.div>
 									) : (
 										<>
-											{/* Products Header */}
 											<ProductsHeader
 												initial={{ opacity: 0, y: 20 }}
 												animate={{ opacity: 1, y: 0 }}
@@ -596,7 +589,6 @@ const HomePage: React.FC = () => {
 												</ViewToggle>
 											</ProductsHeader>
 
-											{/* Products Grid */}
 											<Row gutter={[24, 28]}>
 												{laptops.map((laptop, index) => (
 													<Col
@@ -635,7 +627,6 @@ const HomePage: React.FC = () => {
 												))}
 											</Row>
 
-											{/* Pagination */}
 											{totalPages > 1 && (
 												<PaginationWrapper
 													initial={{ opacity: 0, y: 20 }}

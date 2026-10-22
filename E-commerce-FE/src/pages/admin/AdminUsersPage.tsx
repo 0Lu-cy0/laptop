@@ -59,9 +59,8 @@ const AdminUsersPage: React.FC = () => {
 				};
 
 				const response = await userService.getAllUsers(params);
-				console.log("API Response:", response);
 
-				// Gọi trực tiếp từ response data thực tế
+				
 				const responseData = (response as any).data || response;
 				setUsers((responseData.users || []) as unknown as AdminUser[]);
 				setPagination({
@@ -88,7 +87,6 @@ const AdminUsersPage: React.FC = () => {
 
 	const handleStatusChange = async (userId: string, newStatus: string) => {
 		try {
-			console.log(`Updating user ${userId} to status: ${newStatus}`);
 			await userService.updateUserStatus(userId, newStatus);
 			message.success(`Cập nhật trạng thái thành công: ${newStatus}`);
 			fetchUsers(pagination.current, pagination.pageSize);
@@ -98,9 +96,9 @@ const AdminUsersPage: React.FC = () => {
 		}
 	};
 
-	// Badge trang thai tai khoan: chi 3 token trang thai success/warning/error
-	// (+ trung tinh cho trang thai la). Chu luon la bac `dark` tren nen tint `bg`
-	// kem icon + nhan chu — khong bao gio chi dung mau (quy tac du an).
+	
+	
+	
 	const getStatusStyle = (status: string): React.CSSProperties => {
 		switch (status) {
 			case "active":
@@ -157,8 +155,8 @@ const AdminUsersPage: React.FC = () => {
 		}
 	};
 
-	// Vai tro: admin = secondary, nguoi dung = primary (token, khong dung
-	// mau preset purple/blue cua antd). Kem icon + nhan chu nhu trang thai.
+	
+	
 	const getRoleStyle = (role: string): React.CSSProperties =>
 		role === "admin"
 			? {
@@ -337,7 +335,6 @@ const AdminUsersPage: React.FC = () => {
 						</Button>
 					</div>
 
-					{/* Filters */}
 					<div
 						style={{
 							display: "flex",
@@ -376,7 +373,6 @@ const AdminUsersPage: React.FC = () => {
 						</Select>
 					</div>
 
-					{/* Table */}
 					<Table
 						columns={columns}
 						dataSource={users}

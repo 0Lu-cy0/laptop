@@ -17,12 +17,10 @@ export class ReviewRes {
 	createdAt!: Date;
 	updatedAt!: Date;
 
-	// User info
 	userId!: string;
 	userName!: string;
 	userAvatar?: string;
 
-	// Product info
 	productId!: string;
 	productName!: string;
 	productImage?: string;
@@ -44,14 +42,12 @@ export class ReviewRes {
 		this.createdAt = review.createdAt;
 		this.updatedAt = review.updatedAt;
 
-		// User info
 		if (review.user) {
 			this.userId = review.user.id;
 			this.userName = review.user.fullName || review.user.userName;
 			this.userAvatar = review.user.avatar;
 		}
 
-		// Product info
 		if (review.product) {
 			this.productId = review.product.id;
 			this.productName = review.product.name;

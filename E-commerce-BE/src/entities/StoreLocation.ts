@@ -5,41 +5,41 @@ import { AbstractEntity } from "./AbstractEntity";
 @Entity("store_locations")
 export class StoreLocation extends AbstractEntity {
 	@Column({ type: "varchar", length: 200 })
-	name!: string; // Tên cửa hàng / chi nhánh
+	name!: string;
 
 	@Column({ type: "varchar", length: 255 })
-	address!: string; // Địa chỉ đầy đủ
+	address!: string;
 
 	@Column({ type: "varchar", length: 100 })
-	ward!: string; // Phường/Xã
+	ward!: string;
 
 	@Column({ type: "varchar", length: 100 })
-	district!: string; // Quận/Huyện
+	district!: string;
 
 	@Column({ type: "varchar", length: 100 })
-	city!: string; // Tỉnh/Thành phố
+	city!: string;
 
 	@Column({ type: "decimal", precision: 10, scale: 7 })
-	latitude!: number; // Vĩ độ
+	latitude!: number;
 
 	@Column({ type: "decimal", precision: 10, scale: 7 })
-	longitude!: number; // Kinh độ
+	longitude!: number;
 
 	@Column({ type: "varchar", length: 20 })
-	phone!: string; // Số điện thoại
+	phone!: string;
 
 	@Column({ type: "varchar", length: 100, nullable: true })
-	email?: string; // Email
+	email?: string;
 
 	@Column({ type: "text", nullable: true })
-	description?: string; // Mô tả thêm
+	description?: string;
 
 	@Column({ type: "varchar", length: 100, nullable: true })
-	openingHours?: string; // Giờ mở cửa (VD: "8:00 - 22:00")
+	openingHours?: string;
 
 	@Column({ type: "boolean", default: true })
-	isActive!: boolean; // Có đang hoạt động không
+	isActive!: boolean;
 
 	@Column({ type: "boolean", default: false })
-	isMain!: boolean; // Có phải chi nhánh chính không
+	isMain!: boolean;
 }

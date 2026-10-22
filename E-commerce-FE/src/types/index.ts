@@ -60,14 +60,13 @@ export interface AuthResponse {
 	};
 }
 
-// Ảnh của sản phẩm trong detail response (entity ProductImage từ BE)
 export interface ProductImage {
 	id: string;
 	imageUrl: string;
 	altText?: string | null;
 	isPrimary: boolean;
 	sortOrder: number;
-	imageType?: string | null; // "main" | "detail"
+	imageType?: string | null; 
 	productId: string;
 	createdAt: string;
 	updatedAt: string;
@@ -100,7 +99,6 @@ export interface Product {
 		slug: string;
 		logo: string | null;
 	};
-	// Cột typed của detail response GET /api/products/:id — chỉ detail có, list không trả
 	processor?: string | null;
 	ram?: string | null;
 	storage?: string | null;
@@ -109,13 +107,13 @@ export interface Product {
 	refreshRate?: string | null;
 	operatingSystem?: string | null;
 	color?: string | null;
-	weight?: number | string | null; // decimal — JSON thực tế là chuỗi, xử lý phòng thủ
-	status?: string; // "ACTIVE" | "INACTIVE" | "OUT_OF_STOCK"
+	weight?: number | string | null; 
+	status?: string; 
 	images?: ProductImage[];
 	createdAt: string;
 }
 
-// Keep Laptop interface for backward compatibility
+
 export interface Laptop extends Product {}
 
 export interface CartItem {
@@ -157,7 +155,7 @@ export interface Order {
 	items: OrderItem[];
 	createdAt: string;
 	updatedAt: string;
-	// Legacy fields for backward compatibility
+	
 	userId?: string;
 	total?: number;
 }

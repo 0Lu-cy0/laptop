@@ -73,8 +73,7 @@ const AdminBrandsPage: React.FC = () => {
 		try {
 			setLoading(true);
 			const response = await brandService.getAllBrands();
-			console.log("Brands response:", response);
-			// Handle the correct API response structure
+			
 			if (response?.data?.brands && Array.isArray(response.data.brands)) {
 				setBrands(response.data.brands);
 			} else if (Array.isArray(response)) {
@@ -144,7 +143,7 @@ const AdminBrandsPage: React.FC = () => {
 		if (file) {
 			setFormData({ ...formData, file });
 
-			// Create preview
+			
 			const reader = new FileReader();
 			reader.onload = (e) => {
 				setPreviewImage(e.target?.result as string);
@@ -243,7 +242,6 @@ const AdminBrandsPage: React.FC = () => {
 	return (
 		<AdminLayout>
 			<Box sx={{ p: 3 }}>
-				{/* Header */}
 				<Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3 }}>
 					<Typography
 						variant="h4"
@@ -263,7 +261,6 @@ const AdminBrandsPage: React.FC = () => {
 					</Button>
 				</Box>
 
-				{/* Success/Error Messages */}
 				{success && (
 					<Alert severity="success" sx={{ mb: 2 }} onClose={() => setSuccess(null)}>
 						{success}
@@ -275,7 +272,6 @@ const AdminBrandsPage: React.FC = () => {
 					</Alert>
 				)}
 
-				{/* Brands Table */}
 				<Card elevation={3}>
 					<CardContent>
 						<TableContainer component={Paper}>
@@ -385,7 +381,6 @@ const AdminBrandsPage: React.FC = () => {
 					</CardContent>
 				</Card>
 
-				{/* Add/Edit Dialog */}
 				<Dialog open={dialogOpen} onClose={handleCloseDialog} maxWidth="sm" fullWidth>
 					<form onSubmit={handleSubmit}>
 						<DialogTitle>
@@ -450,7 +445,6 @@ const AdminBrandsPage: React.FC = () => {
 									label="Trạng thái hoạt động"
 								/>
 
-								{/* File Upload */}
 								<Box>
 									<Button
 										component="label"

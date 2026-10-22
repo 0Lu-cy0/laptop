@@ -156,7 +156,6 @@ const ProfilePage: React.FC = () => {
 					overflow: "hidden",
 				}}
 			>
-				{/* Background Elements */}
 				<div
 					style={{
 						position: "absolute",
@@ -173,7 +172,6 @@ const ProfilePage: React.FC = () => {
 				/>
 
 				<div style={{ maxWidth: "1400px", margin: "0 auto", position: "relative", zIndex: 1 }}>
-					{/* Header Section */}
 					<Card
 						style={{
 							borderRadius: "24px",
@@ -341,7 +339,6 @@ const ProfilePage: React.FC = () => {
 						</Row>
 					</Card>
 
-					{/* Information Cards */}
 					<Row gutter={[32, 32]}>
 						<Col xs={24} lg={12}>
 							<Card
@@ -535,7 +532,6 @@ const ProfilePage: React.FC = () => {
 					</Row>
 				</div>
 
-				{/* Avatar History Modal */}
 				<Modal
 					title={
 						<div style={{ display: "flex", alignItems: "center", gap: "12px" }}>

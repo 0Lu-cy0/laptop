@@ -20,7 +20,6 @@ class AuthService {
 	private userRepo = AppDataSource.getRepository(User);
 
 	async register(dto: RegisterReq) {
-		// Validate and create new user
 		const { firstName, lastName, password, phoneNumber, email } = dto;
 		VALIDATION.isRequired(firstName, "First name");
 		VALIDATION.isRequired(lastName, "Last name");
@@ -39,7 +38,6 @@ class AuthService {
 		const user = this.userRepo.create({ ...dto, userName, fullName, password: hashedPassword });
 		const savedUser = await this.userRepo.save(user);
 
-		// Send welcome notification (don't fail registration if this fails)
 		try {
 			await notificationService.createWelcomeNotification(savedUser.id, savedUser.fullName);
 		} catch (error) {
@@ -52,7 +50,6 @@ class AuthService {
 
 	async login(dto: LoginReq) {
 		const { email, password } = dto;
-		console.log("🔍 Login attempt:", { email, password: "***" });
 
 		if (!email || !password) {
 			throw new ApiException(ErrorCode.BAD_REQUEST, "Email and password are required");
@@ -64,45 +61,36 @@ class AuthService {
 			throw new ApiException(ErrorCode.UNAUTHORIZED, "Invalid credentials");
 		}
 
-		// Kiểm tra trạng thái user trước khi cho phép đăng nhập
 		switch (user.accountStatus) {
 			case "blocked":
-				console.log(`🚫 Blocked user login attempt: ${email}`);
 				throw new ApiException(
 					ErrorCode.FORBIDDEN,
 					"Your account has been blocked. Please contact support.",
 				);
 
 			case "inactive":
-				console.log(`⏸️ Inactive user login attempt: ${email}`);
 				throw new ApiException(ErrorCode.FORBIDDEN, "Your account is inactive. Please contact support.");
 
 			case "pending":
-				console.log(`⏳ Pending user login attempt: ${email}`);
 				throw new ApiException(
 					ErrorCode.FORBIDDEN,
 					"Your account is pending verification. Please verify your email.",
 				);
 
 			case "active":
-				// User is active - continue with login
-				console.log(`✅ Active user login: ${email}`);
 				break;
 
 			default:
-				console.log(`❓ Unknown status user login attempt: ${email} - ${user.accountStatus}`);
 				throw new ApiException(ErrorCode.FORBIDDEN, "Invalid account status. Please contact support.");
 		}
 
 		const passwordMatch = await bcrypt.compare(password, user.password);
-		console.log("🔍 Password match:", passwordMatch);
 
 		if (!passwordMatch) {
 			throw new ApiException(ErrorCode.UNAUTHORIZED, "Invalid credentials");
 		}
 		const { password: _, ...userData } = user;
 
-		// Generate tokens với userId và role
 		const { accessToken, refreshToken } = this._generateTokens(user.id, user.email, user.role);
 		return { user: userData, accessToken, refreshToken };
 	}
@@ -114,15 +102,12 @@ class AuthService {
 		const accessExpiresIn = process.env.JWT_EXPIRATION || "15m";
 		const refreshExpiresIn = process.env.JWT_REFRESH_EXPIRATION || "7d";
 
-		// Thêm role vào payload
 		const payload = { userId, email, role };
 
-		console.log("🔍 JWT Config:", { accessExpiresIn, refreshExpiresIn });
 
 		const accessToken = jwt.sign(payload, secret, { expiresIn: accessExpiresIn } as jwt.SignOptions);
 		const refreshToken = jwt.sign(payload, secret, { expiresIn: refreshExpiresIn } as jwt.SignOptions);
 
-		console.log("🔍 Generated tokens for:", payload.email);
 
 		return { accessToken, refreshToken };
 	}
@@ -141,14 +126,10 @@ class AuthService {
 		}
 	}
 
-	/**
-	 * Refresh tokens using a valid refresh token
-	 */
 	async refreshToken(oldRefreshToken: string): Promise<{ accessToken: string; refreshToken: string }> {
 		if (!oldRefreshToken) {
 			throw new ApiException(ErrorCode.BAD_REQUEST, "Refresh token is required");
 		}
-		// Verify the refresh token
 		let payload: any;
 		try {
 			payload = jwt.verify(oldRefreshToken, process.env.JWT_SECRET!) as {
@@ -160,16 +141,13 @@ class AuthService {
 		} catch (err) {
 			throw new ApiException(ErrorCode.UNAUTHORIZED, "Invalid refresh token");
 		}
-		// Check if refresh token is blacklisted
 		const isBlack = await cacheService.exists(`blacklist:${oldRefreshToken}`);
 		if (isBlack) {
 			throw new ApiException(ErrorCode.UNAUTHORIZED, "Refresh token has been revoked");
 		}
-		// Blacklist the old refresh token so it's single-use
 		const ttlOld = Math.max(Math.ceil((payload.exp * 1000 - Date.now()) / 1000), 0);
 		await cacheService.set(`blacklist:${oldRefreshToken}`, true, ttlOld);
 
-		// Issue new tokens với đầy đủ thông tin từ payload
 		return this._generateTokens(payload.userId, payload.email, payload.role);
 	}
 
@@ -183,14 +161,11 @@ class AuthService {
 			throw new ApiException(ErrorCode.NOT_FOUND, "User not found");
 		}
 
-		// Generate a 6-digit OTP
 		const otp = Math.floor(100000 + Math.random() * 900000).toString();
 
-		//otp 60 seconds
 		const redisKey = `reset-otp:${email}`;
 		await cacheService.set(redisKey, otp, 60);
 
-		// Send OTP to user's email
 		await emailService.sendPasswordResetOTP(email, otp);
 
 		return { message: "OTP has been sent to your email." };
@@ -199,10 +174,8 @@ class AuthService {
 	async resetPassword(dto: ResetPasswordReq) {
 		const { email, otp, password } = dto;
 
-		// Validate new password
 		VALIDATION.isPasswordStrong(password);
 
-		// Verify OTP
 		const redisKey = `reset-otp:${email}`;
 		const storedOtp = await cacheService.get(redisKey);
 
@@ -212,25 +185,20 @@ class AuthService {
 
 		const user = await this.userRepo.findOneBy({ email });
 		if (!user) {
-			// This should ideally not happen if the forgot password flow was followed
 			throw new ApiException(ErrorCode.NOT_FOUND, "User not found");
 		}
 
-		// Hash new password and update user
 		user.password = await bcrypt.hash(password, 10);
 		await this.userRepo.save(user);
 
-		// Delete the OTP from Redis so it can't be reused
 		await cacheService.del(redisKey);
 
 		return { message: "Password has been reset successfully." };
 	}
 
-	// Google sign-in using id_token from client
 	async googleLogin(idToken: string) {
 		if (!idToken) throw new ApiException(ErrorCode.BAD_REQUEST, "idToken is required");
 
-		// Verify token with Google's tokeninfo endpoint
 		let tokenInfo: any;
 		try {
 			const resp = await axios.get("https://oauth2.googleapis.com/tokeninfo", {
@@ -241,7 +209,6 @@ class AuthService {
 			throw new ApiException(ErrorCode.UNAUTHORIZED, "Invalid Google id token");
 		}
 
-		// tokenInfo contains: email, email_verified, name, picture, sub, aud
 		if (
 			!tokenInfo ||
 			!tokenInfo.email ||
@@ -250,7 +217,6 @@ class AuthService {
 			throw new ApiException(ErrorCode.UNAUTHORIZED, "Google account email not verified");
 		}
 
-		// Optional: validate audience if GOOGLE_CLIENT_ID provided
 		if (process.env.GOOGLE_CLIENT_ID && String(tokenInfo.aud) !== process.env.GOOGLE_CLIENT_ID) {
 			console.warn("Google token aud mismatch", {
 				expected: process.env.GOOGLE_CLIENT_ID,
@@ -262,7 +228,6 @@ class AuthService {
 		let user = await this.userRepo.findOneBy({ email });
 
 		if (!user) {
-			// Create new user
 			const userName = UserUtils.generateBaseUsername(tokenInfo.name || email.split("@")[0]);
 			const fullName = tokenInfo.name || "";
 			const randomPassword = Math.random().toString(36).slice(-12);

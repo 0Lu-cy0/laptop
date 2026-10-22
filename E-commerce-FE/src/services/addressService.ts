@@ -28,7 +28,7 @@ export interface CreateAddressRequest {
 }
 
 export interface UpdateAddressRequest extends CreateAddressRequest {
-	// Same fields as create
+	
 }
 
 class AddressService {

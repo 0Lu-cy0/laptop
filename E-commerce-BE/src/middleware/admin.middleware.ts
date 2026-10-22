@@ -13,12 +13,10 @@ export interface AuthRequest extends Request {
 
 export const adminMiddleware = (req: AuthRequest, res: Response, next: NextFunction) => {
 	try {
-		// Kiểm tra user đã được authenticate chưa
 		if (!req.user) {
 			throw new ApiException(ErrorCode.UNAUTHORIZED, "Authentication required");
 		}
 
-		// Kiểm tra user có role ADMIN không
 		if (req.user.role !== UserRole.ADMIN) {
 			throw new ApiException(ErrorCode.FORBIDDEN, "Admin access required");
 		}

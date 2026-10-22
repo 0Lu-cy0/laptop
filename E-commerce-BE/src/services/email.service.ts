@@ -1,4 +1,3 @@
-// src/services/email.service.ts
 import nodemailer from "nodemailer";
 import { getOTPEmailTemplate, getOrderConfirmationEmailTemplate } from "../utils/emailTemplates";
 import { logger } from "../config/logger";
@@ -7,7 +6,6 @@ class EmailService {
 	private transporter;
 
 	constructor() {
-		// Option 1: Sử dụng Gmail service
 		this.transporter = nodemailer.createTransport({
 			service: "gmail",
 			auth: {
@@ -17,7 +15,6 @@ class EmailService {
 		});
 	}
 
-	// Gửi email OTP đặt lại mật khẩu
 	async sendPasswordResetOTP(to: string, otp: string): Promise<void> {
 		const mailOptions = {
 			from: `"TechEra" <${process.env.MAIL_FROM || process.env.MAIL_USER}>`,
@@ -32,13 +29,10 @@ class EmailService {
 			logger.info(`Email sent successfully to ${to}`);
 		} catch (error) {
 			logger.error(`Error sending email to ${to}:`, error);
-			// In a real application, you might want to throw an error
-			// or handle it in a way that the user is notified.
 			throw new Error("Failed to send email.");
 		}
 	}
 
-	// Gửi email xác nhận đơn hàng
 	async sendOrderConfirmation(
 		to: string,
 		orderData: {
@@ -67,12 +61,9 @@ class EmailService {
 			logger.info(`Order confirmation email sent successfully to ${to}`);
 		} catch (error) {
 			logger.error(`Error sending order confirmation email to ${to}:`, error);
-			// Don't throw error to avoid failing the order creation
-			// Just log the error
 		}
 	}
 
-	// Gửi email hủy đơn hàng
 	async sendOrderCancellationEmail(
 		to: string,
 		orderData: {

@@ -14,11 +14,9 @@ export const getCart = async (req: Request, res: Response) => {
 
 export const addToCart = async (req: Request, res: Response) => {
 	const userToken = (req as any).user;
-	const userId = userToken?.userId || userToken?.id; // Try both properties
+	const userId = userToken?.userId || userToken?.id;
 	const { productId, quantity = 1 } = req.body;
 
-	console.log("🎯 Cart Controller - Full user token:", userToken);
-	console.log("🎯 Cart Controller - userId extracted:", userId);
 
 	if (!productId) {
 		return res.status(400).json(ApiResponse.error("Product ID is required"));
@@ -50,7 +48,6 @@ export const addMultipleToCart = async (req: Request, res: Response) => {
 		return res.status(400).json(ApiResponse.error("Items array is required and must not be empty"));
 	}
 
-	// Validate each item structure
 	for (const item of items) {
 		if (!item.productId) {
 			return res.status(400).json(ApiResponse.error("Product ID is required for all items"));

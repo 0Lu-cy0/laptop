@@ -1,4 +1,3 @@
-// src/config/database.ts
 import "reflect-metadata";
 import dotenv from "dotenv";
 import { DataSource } from "typeorm";
@@ -21,7 +20,6 @@ import { CouponUsage } from "../entities/CouponUsage";
 import { StoreLocation } from "../entities/StoreLocation";
 import { Notification } from "../entities/Notification";
 
-// Load environment variables
 dotenv.config();
 
 export const AppDataSource = new DataSource({
@@ -51,9 +49,9 @@ export const AppDataSource = new DataSource({
 		StoreLocation,
 		Notification,
 	],
-	synchronize: true, // Bắt buộc tạo bảng
-	logging: false, // Xem SQL queries
-	dropSchema: false, // Không xóa schema cũ
+	synchronize: true,
+	logging: false,
+	dropSchema: false,
 });
 
 export default AppDataSource;

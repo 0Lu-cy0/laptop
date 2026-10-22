@@ -123,11 +123,9 @@ const LoginPage: React.FC = () => {
 			setError("");
 			const loginResponse = await login(data);
 
-			// Debug log to check role
-			console.log("Login response:", loginResponse);
-			console.log("Role from response:", loginResponse?.data?.role);
+			
 
-			// Redirect based on role from login response
+			
 			if (loginResponse?.data?.role === "admin") {
 				navigate("/admin");
 			} else {

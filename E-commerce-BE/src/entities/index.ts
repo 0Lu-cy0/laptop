@@ -1,4 +1,3 @@
-// Export all entities for easy importing
 export { User } from "./User";
 export { Category } from "./Category";
 export { Brand } from "./Brand";
@@ -19,7 +18,6 @@ export { Notification, NotificationType, NotificationPriority } from "./Notifica
 export { StoreLocation } from "./StoreLocation";
 export { AbstractEntity } from "./AbstractEntity";
 
-// Export enums
 export { ProductStatus } from "./Product";
 export { OrderStatus, PaymentMethod } from "./Order";
 export { PaymentStatus } from "../common/PaymentStatus";

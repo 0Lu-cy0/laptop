@@ -25,8 +25,7 @@ const AdminLaptopsPage: React.FC = () => {
 	};
 
 	const handleDelete = (id: string) => {
-		// Laptop deletion is handled in LaptopTable component
-		console.log("Deleted laptop:", id);
+		
 	};
 
 	const handleCloseForm = () => {
@@ -35,7 +34,7 @@ const AdminLaptopsPage: React.FC = () => {
 	};
 
 	const handleRefresh = () => {
-		// This will be handled by the useLaptops hook
+		
 		window.location.reload();
 	};
 
@@ -100,7 +99,6 @@ const AdminLaptopsPage: React.FC = () => {
 					</Card>
 				)}
 
-				{/* Laptop Form Modal */}
 				<Modal
 					title={editingLaptop ? "Chỉnh sửa sản phẩm" : "Thêm sản phẩm mới"}
 					open={formDialogOpen}

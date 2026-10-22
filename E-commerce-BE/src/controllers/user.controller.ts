@@ -4,7 +4,6 @@ import ApiResponse from "../dto/res/api.response";
 import { CreateAddressReq, UpdateAddressReq } from "../dto/req/address.req";
 
 export const profile = async (req: Request, res: Response) => {
-	// Lấy userId từ token (đã được set trong authMiddleware)
 	const userId = (req as any).user?.userId;
 
 	if (!userId) {
@@ -12,18 +11,15 @@ export const profile = async (req: Request, res: Response) => {
 	}
 
 	const userProfile = await UserService.getProfile(userId);
-	// Trả về dữ liệu chuẩn: đóng trong object { user: ... }
 	return res.status(200).json(ApiResponse.success({ user: userProfile }, "Profile retrieved successfully"));
 };
 
-// lấy user theo id
 export const getUserById = async (req: Request, res: Response) => {
 	const { id } = req.params;
 	const user = await UserService.getUserById(id);
 	return res.status(200).json(new ApiResponse(true, "User retrieved successfully", 200, undefined, user));
 };
 
-// update profile
 export const updateProfile = async (req: Request, res: Response) => {
 	const userId = (req as any).user?.userId;
 	if (!userId) {
@@ -35,13 +31,11 @@ export const updateProfile = async (req: Request, res: Response) => {
 	const updatedUser = await UserService.updateProfile(userId, updateData, file);
 	return res.status(200).json(new ApiResponse(true, "Profile updated successfully", 200, undefined, updatedUser));
 };
-// lấy all users (admin only)
 export const getAllUsers = async (req: Request, res: Response) => {
 	const page = parseInt(req.query.page as string) || 1;
 	const limit = parseInt(req.query.limit as string) || 10;
 	const { role, status } = req.query;
 
-	// Kiểm tra quyền admin
 	const user = (req as any).user;
 	const userRole = user?.role;
 	if (userRole !== "admin") {
@@ -55,7 +49,6 @@ export const getAllUsers = async (req: Request, res: Response) => {
 	return res.status(200).json(new ApiResponse(true, "Users retrieved successfully", 200, undefined, result));
 };
 
-// lấy ra lịch sử avatar
 export const getAvatarHistory = async (req: Request, res: Response) => {
 	const userId = (req as any).user?.userId;
 
@@ -69,7 +62,6 @@ export const getAvatarHistory = async (req: Request, res: Response) => {
 		.json(new ApiResponse(true, "Avatar history retrieved successfully", 200, undefined, history));
 };
 
-// Đổi mật khẩu
 export const changePassword = async (req: Request, res: Response) => {
 	const userId = (req as any).user?.userId;
 	const { currentPassword, newPassword } = req.body;
@@ -90,7 +82,6 @@ export const changePassword = async (req: Request, res: Response) => {
 	);
 };
 
-// Quản lý địa chỉ
 export const getAddresses = async (req: Request, res: Response) => {
 	const userId = (req as any).user?.userId;
 	if (!userId) {
@@ -145,14 +136,8 @@ export const deleteAddress = async (req: Request, res: Response) => {
 	);
 };
 
-// ✅ REMOVED - Wishlist APIs đã được xóa
 
-// ✅ REMOVED - Order controllers đã được xóa vì trùng lặp
-// - getUserOrders -> USE OrderController.getMyOrders
-// - getOrderDetail -> USE OrderController.getOrderById
-// - cancelOrder -> USE OrderController.cancelOrder
 
-// Quản lý đánh giá
 export const getUserReviews = async (req: Request, res: Response) => {
 	const userId = (req as any).user?.userId;
 	if (!userId) {
@@ -173,7 +158,6 @@ export const getUserReviews = async (req: Request, res: Response) => {
 	);
 };
 
-// Admin functions
 export const updateUserStatus = async (req: Request, res: Response) => {
 	const user = (req as any).user;
 	const userRole = user?.role;
@@ -198,7 +182,6 @@ export const updateUserStatus = async (req: Request, res: Response) => {
 	);
 };
 
-// Get default address
 export const getDefaultAddress = async (req: Request, res: Response) => {
 	const userId = (req as any).user?.userId;
 	if (!userId) {

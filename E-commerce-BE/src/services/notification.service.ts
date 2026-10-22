@@ -16,7 +16,6 @@ export class NotificationService {
 		this.userRepository = AppDataSource.getRepository(User);
 	}
 
-	// Tạo notification cho 1 user cụ thể
 	async createNotification(data: CreateNotificationDto): Promise<NotificationRes> {
 		if (!data.isGlobal && !data.userId) {
 			throw new ApiException(ErrorCode.BAD_REQUEST, "UserId is required for non-global notifications");
@@ -40,20 +39,17 @@ export class NotificationService {
 		return this.mapToNotificationRes(savedNotification);
 	}
 
-	// Gửi notification cho nhiều users hoặc tất cả users
 	async sendBulkNotification(data: SendBulkNotificationDto): Promise<{ success: number; failed: number }> {
 		let targetUsers: User[] = [];
 
 		if (!data.userIds || data.userIds.length === 0) {
-			// Gửi cho tất cả users active
 			targetUsers = await this.userRepository.find({
 				where: { accountStatus: "ACTIVE" as any },
 				select: ["id"],
 			});
 		} else {
-			// Gửi cho users cụ thể
 			targetUsers = await this.userRepository.find({
-				where: { id: data.userIds as any }, // TypeORM In operator
+				where: { id: data.userIds as any },
 				select: ["id"],
 			});
 		}
@@ -81,7 +77,6 @@ export class NotificationService {
 		}
 	}
 
-	// Lấy notifications của user với phân trang
 	async getUserNotifications(
 		userId: string,
 		page: number = 1,
@@ -96,7 +91,6 @@ export class NotificationService {
 			...(unreadOnly && { isRead: false }),
 		};
 
-		// Loại bỏ expired notifications
 		const now = new Date();
 		const queryBuilder = this.notificationRepository
 			.createQueryBuilder("notification")
@@ -135,7 +129,6 @@ export class NotificationService {
 		};
 	}
 
-	// Đánh dấu notification đã đọc
 	async markAsRead(notificationId: string, userId: string): Promise<NotificationRes> {
 		const notification = await this.notificationRepository.findOne({
 			where: { id: notificationId, userId },
@@ -154,7 +147,6 @@ export class NotificationService {
 		return this.mapToNotificationRes(notification);
 	}
 
-	// Đánh dấu tất cả notifications đã đọc
 	async markAllAsRead(userId: string): Promise<{ updated: number }> {
 		const result = await this.notificationRepository.update(
 			{ userId, isRead: false },
@@ -164,7 +156,6 @@ export class NotificationService {
 		return { updated: result.affected || 0 };
 	}
 
-	// Xóa notification
 	async deleteNotification(notificationId: string, userId: string): Promise<void> {
 		const notification = await this.notificationRepository.findOne({
 			where: { id: notificationId, userId },
@@ -177,7 +168,6 @@ export class NotificationService {
 		await this.notificationRepository.remove(notification);
 	}
 
-	// Xóa tất cả notifications đã đọc của user
 	async deleteAllRead(userId: string): Promise<{ deleted: number }> {
 		const notifications = await this.notificationRepository.find({
 			where: { userId, isRead: true },
@@ -187,7 +177,6 @@ export class NotificationService {
 		return { deleted: notifications.length };
 	}
 
-	// Lấy thống kê notifications của user
 	async getUserNotificationStats(userId: string): Promise<NotificationStatsRes> {
 		const total = await this.notificationRepository.count({
 			where: { userId, isActive: true },
@@ -197,7 +186,6 @@ export class NotificationService {
 			where: { userId, isRead: false, isActive: true },
 		});
 
-		// Count by type
 		const byTypeQuery = await this.notificationRepository
 			.createQueryBuilder("notification")
 			.select("notification.type", "type")
@@ -215,7 +203,6 @@ export class NotificationService {
 			byType[item.type] = parseInt(item.count);
 		});
 
-		// Count by priority
 		const byPriorityQuery = await this.notificationRepository
 			.createQueryBuilder("notification")
 			.select("notification.priority", "priority")
@@ -242,9 +229,7 @@ export class NotificationService {
 		};
 	}
 
-	// ADMIN METHODS
 
-	// Lấy tất cả notifications (Admin)
 	async getAllNotifications(
 		page: number = 1,
 		limit: number = 50,
@@ -285,11 +270,10 @@ export class NotificationService {
 				total,
 				totalPages: Math.ceil(total / limit),
 			},
-			unreadCount: 0, // Not applicable for admin view
+			unreadCount: 0,
 		};
 	}
 
-	// Cập nhật notification (Admin)
 	async updateNotification(notificationId: string, data: UpdateNotificationDto): Promise<NotificationRes> {
 		const notification = await this.notificationRepository.findOne({
 			where: { id: notificationId },
@@ -308,7 +292,6 @@ export class NotificationService {
 		return this.mapToNotificationRes(updatedNotification);
 	}
 
-	// Xóa notification (Admin)
 	async deleteNotificationAdmin(notificationId: string): Promise<void> {
 		const notification = await this.notificationRepository.findOne({
 			where: { id: notificationId },
@@ -321,7 +304,6 @@ export class NotificationService {
 		await this.notificationRepository.remove(notification);
 	}
 
-	// Helper method để map entity sang response
 	private mapToNotificationRes(notification: Notification): NotificationRes {
 		return {
 			id: notification.id,
@@ -343,9 +325,7 @@ export class NotificationService {
 		};
 	}
 
-	// Utility methods for common notification types
 
-	// Tạo notification khi có order mới
 	async createOrderNotification(
 		userId: string,
 		orderNumber: string,
@@ -371,7 +351,6 @@ export class NotificationService {
 		});
 	}
 
-	// Tạo notification khi thanh toán
 	async createPaymentNotification(
 		userId: string,
 		orderNumber: string,
@@ -393,7 +372,6 @@ export class NotificationService {
 		});
 	}
 
-	// Tạo notification chào mừng user mới
 	async createWelcomeNotification(userId: string, userName: string): Promise<NotificationRes> {
 		return this.createNotification({
 			title: "Chào mừng bạn đến với cửa hàng!",
@@ -406,5 +384,4 @@ export class NotificationService {
 	}
 }
 
-// Export singleton instance
 export const notificationService = new NotificationService();

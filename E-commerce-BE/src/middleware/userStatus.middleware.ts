@@ -1,4 +1,3 @@
-// src/middleware/userStatus.middleware.ts
 import { Request, Response, NextFunction } from "express";
 import { AppDataSource } from "../config/database";
 import { User } from "../entities/User";
@@ -7,10 +6,6 @@ import ApiResponse from "../dto/res/api.response";
 import { ApiException } from "../exception/ApiException";
 import ErrorCode from "../exception/ErrorCode";
 
-/**
- * Middleware kiểm tra trạng thái user có ACTIVE không
- * Chỉ cho phép user ACTIVE thực hiện các hành động quan trọng
- */
 export const checkUserActiveStatus = async (req: Request, res: Response, next: NextFunction) => {
 	try {
 		const userToken = (req as any).user;
@@ -30,10 +25,8 @@ export const checkUserActiveStatus = async (req: Request, res: Response, next: N
 			return res.status(404).json(ApiResponse.error("User not found"));
 		}
 
-		// Kiểm tra trạng thái user
 		switch (user.accountStatus) {
 			case UserStatus.BLOCKED:
-				console.log(`🚫 Blocked user attempted action: ${user.email}`);
 				return res
 					.status(403)
 					.json(
@@ -45,7 +38,6 @@ export const checkUserActiveStatus = async (req: Request, res: Response, next: N
 					);
 
 			case UserStatus.INACTIVE:
-				console.log(`⏸️ Inactive user attempted action: ${user.email}`);
 				return res
 					.status(403)
 					.json(
@@ -57,7 +49,6 @@ export const checkUserActiveStatus = async (req: Request, res: Response, next: N
 					);
 
 			case UserStatus.PENDING:
-				console.log(`⏳ Pending user attempted action: ${user.email}`);
 				return res
 					.status(403)
 					.json(
@@ -69,12 +60,9 @@ export const checkUserActiveStatus = async (req: Request, res: Response, next: N
 					);
 
 			case UserStatus.ACTIVE:
-				// User is active - continue
-				console.log(`✅ Active user action: ${user.email}`);
 				break;
 
 			default:
-				console.log(`❓ Unknown status user attempted action: ${user.email} - ${user.accountStatus}`);
 				return res
 					.status(403)
 					.json(
@@ -86,7 +74,6 @@ export const checkUserActiveStatus = async (req: Request, res: Response, next: N
 					);
 		}
 
-		// Attach user info to request for later use
 		(req as any).activeUser = user;
 		next();
 	} catch (error) {
@@ -95,9 +82,6 @@ export const checkUserActiveStatus = async (req: Request, res: Response, next: N
 	}
 };
 
-/**
- * Helper function to check user status in services
- */
 export const validateUserStatus = async (userId: string): Promise<void> => {
 	const userRepo = AppDataSource.getRepository(User);
 
@@ -121,7 +105,6 @@ export const validateUserStatus = async (userId: string): Promise<void> => {
 			throw new ApiException(ErrorCode.FORBIDDEN, "Account is pending verification");
 
 		case UserStatus.ACTIVE:
-			// OK
 			break;
 
 		default:

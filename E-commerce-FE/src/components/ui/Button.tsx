@@ -11,7 +11,11 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 	children: React.ReactNode;
 }
 
-const StyledButton = styled(motion.button)<ButtonProps>`
+const NON_DOM_PROPS: string[] = ["variant", "size", "fullWidth", "loading"];
+
+const StyledButton = styled(motion.button, {
+	shouldForwardProp: (prop) => !NON_DOM_PROPS.includes(prop),
+})<ButtonProps>`
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;

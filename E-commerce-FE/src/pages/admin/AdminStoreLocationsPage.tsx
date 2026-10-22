@@ -66,10 +66,10 @@ const AdminStoreLocationsPage: React.FC = () => {
 		loadLocations();
 	}, []);
 
-	// Fix Leaflet map rendering issue when dialog opens
+	
 	useEffect(() => {
 		if (dialogOpen) {
-			// Delay để đảm bảo dialog đã render xong
+			
 			const timer = setTimeout(() => {
 				window.dispatchEvent(new Event("resize"));
 			}, 100);
@@ -162,7 +162,7 @@ const AdminStoreLocationsPage: React.FC = () => {
 		try {
 			setSubmitting(true);
 
-			// Parse latitude/longitude từ string sang number
+			
 			const payload = {
 				...data,
 				latitude: typeof data.latitude === "string" ? parseFloat(data.latitude) : data.latitude,
@@ -214,7 +214,6 @@ const AdminStoreLocationsPage: React.FC = () => {
 		<>
 			<Layout>
 				<Container maxWidth="lg" sx={{ py: 4 }}>
-					{/* Header */}
 					<Box
 						sx={{
 							display: "flex",
@@ -243,7 +242,6 @@ const AdminStoreLocationsPage: React.FC = () => {
 						</Button>
 					</Box>
 
-					{/* Empty State */}
 					{locations.length === 0 ? (
 						<Card sx={{ textAlign: "center", py: 6 }}>
 							<CardContent>
@@ -420,7 +418,6 @@ const AdminStoreLocationsPage: React.FC = () => {
 					)}
 				</Container>
 			</Layout>{" "}
-			{/* Add/Edit Dialog - TIẾP TỤC Ở ĐÂY */}
 			<Dialog
 				open={dialogOpen}
 				onClose={handleCloseDialog}
@@ -428,7 +425,7 @@ const AdminStoreLocationsPage: React.FC = () => {
 				fullWidth
 				TransitionProps={{
 					onEntered: () => {
-						// Trigger resize event để map invalidate size
+						
 						setTimeout(() => {
 							window.dispatchEvent(new Event("resize"));
 						}, 50);
@@ -463,7 +460,6 @@ const AdminStoreLocationsPage: React.FC = () => {
 					</DialogTitle>
 					<DialogContent sx={{ p: 3, mt: 1 }}>
 						<Grid container spacing={3}>
-							{/* Basic Info */}
 							<Grid item xs={12}>
 								<Box
 									sx={{
@@ -593,7 +589,6 @@ const AdminStoreLocationsPage: React.FC = () => {
 								</Box>
 							</Grid>
 
-							{/* Location Info */}
 							<Grid item xs={12}>
 								<Box
 									sx={{
@@ -610,7 +605,6 @@ const AdminStoreLocationsPage: React.FC = () => {
 										<LocationIcon fontSize="small" /> Thông tin địa chỉ
 									</Typography>
 
-									{/* Autocomplete tìm kiếm địa chỉ */}
 									<Box sx={{ mb: 3 }}>
 										<AddressAutocomplete
 											value={searchValue}
@@ -628,7 +622,6 @@ const AdminStoreLocationsPage: React.FC = () => {
 										</Typography>
 									</Box>
 
-									{/* Map picker */}
 									<Box sx={{ mb: 3 }}>
 										<MapPicker
 											onLocationSelect={handleMapLocationSelect}

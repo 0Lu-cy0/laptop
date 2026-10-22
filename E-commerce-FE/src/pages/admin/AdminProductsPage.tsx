@@ -40,7 +40,7 @@ const AdminProductsPage: React.FC = () => {
 	const [dialogOpen, setDialogOpen] = useState(false);
 	const [editProduct, setEditProduct] = useState<any>(null);
 
-	// Load products từ API mới
+	
 	const loadProducts = async () => {
 		try {
 			setLoading(true);
@@ -60,20 +60,20 @@ const AdminProductsPage: React.FC = () => {
 		loadProducts();
 	}, []);
 
-	// Handle create
+	
 	const handleCreate = () => {
 		setEditProduct(null);
 		setDialogOpen(true);
 	};
 
-	// Handle form submit
+	
 	const handleFormSubmit = async () => {
 		setDialogOpen(false);
 		setEditProduct(null);
 		await loadProducts();
 	};
 
-	// Handle form cancel
+	
 	const handleFormCancel = () => {
 		setDialogOpen(false);
 		setEditProduct(null);
@@ -154,7 +154,6 @@ const AdminProductsPage: React.FC = () => {
 				</TableContainer>
 			)}
 
-			{/* Create/Edit Dialog */}
 			<Dialog open={dialogOpen} onClose={handleFormCancel} maxWidth="md" fullWidth>
 				<DialogTitle>{"Thêm sản phẩm mới"}</DialogTitle>
 				<DialogContent>

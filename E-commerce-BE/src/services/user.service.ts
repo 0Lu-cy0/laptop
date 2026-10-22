@@ -1,7 +1,6 @@
 import AppDataSource from "../config/database";
 import { User } from "../entities/User";
 import { Address } from "../entities/Address";
-// Removed Wishlist import
 import { Order, OrderStatus } from "../entities/Order";
 import { Review } from "../entities/Review";
 import { ApiException } from "../exception/ApiException";
@@ -22,7 +21,6 @@ class UserService {
 			throw new ApiException(ErrorCode.NOT_FOUND, "User not found");
 		}
 
-		// Map sang UserRes DTO
 		return new UserRes({
 			userName: user.userName,
 			email: user.email,
@@ -34,7 +32,6 @@ class UserService {
 		});
 	}
 
-	// lấy profile theo id nguời dùng từ middleware
 	async getUserById(userId: string): Promise<UserRes> {
 		const user = await this.userRepo.findOneBy({ id: userId });
 		if (!user) {
@@ -103,7 +100,6 @@ class UserService {
 		};
 	}
 
-	// lấy 3 avt gần nhất mới update
 	async getAvatarHistory(userId: string): Promise<Array<{ url: string; uploadedAt: Date }>> {
 		const user = await this.userRepo.findOneBy({ id: userId });
 		if (!user) throw new ApiException(ErrorCode.NOT_FOUND, "User not found");
@@ -111,28 +107,23 @@ class UserService {
 		return (user.avatarHistory || []).map((item) => ({ url: item.url, uploadedAt: item.uploadedAt }));
 	}
 
-	// Đổi mật khẩu
 	async changePassword(userId: string, currentPassword: string, newPassword: string): Promise<void> {
 		const user = await this.userRepo.findOneBy({ id: userId });
 		if (!user) throw new ApiException(ErrorCode.NOT_FOUND, "User not found");
 
-		// Kiểm tra mật khẩu hiện tại
 		const isCurrentPasswordValid = await bcrypt.compare(currentPassword, user.password);
 		if (!isCurrentPasswordValid) {
 			throw new ApiException(ErrorCode.BAD_REQUEST, "Current password is incorrect");
 		}
 
-		// Validate mật khẩu mới
 		if (!VALIDATION.isPasswordStrong(newPassword)) {
 			throw new ApiException(ErrorCode.BAD_REQUEST, "New password does not meet strength requirements");
 		}
 
-		// Hash và lưu mật khẩu mới
 		user.password = await bcrypt.hash(newPassword, 10);
 		await this.userRepo.save(user);
 	}
 
-	// Quản lý địa chỉ
 	async getAddresses(userId: string): Promise<AddressListRes> {
 		const addressRepo = AppDataSource.getRepository(Address);
 		const addresses = await addressRepo.find({
@@ -145,7 +136,6 @@ class UserService {
 	async addAddress(userId: string, addressData: CreateAddressReq): Promise<AddressRes> {
 		const addressRepo = AppDataSource.getRepository(Address);
 
-		// Validate required fields
 		const requiredFields = ["fullName", "phoneNumber", "ward", "district", "street"];
 		const missingFields = requiredFields.filter((field) => !addressData[field as keyof CreateAddressReq]);
 
@@ -156,28 +146,24 @@ class UserService {
 			);
 		}
 
-		// Kiểm tra xem user đã có địa chỉ nào chưa
 		const existingAddressesCount = await addressRepo.count({ where: { userId } });
 		const isFirstAddress = existingAddressesCount === 0;
 
-		// Nếu đây là địa chỉ đầu tiên hoặc được set làm mặc định
 		const shouldBeDefault = addressData.isDefault || isFirstAddress;
 
 		if (shouldBeDefault) {
-			// Bỏ default của các địa chỉ khác
 			await addressRepo.update({ userId, isDefault: true }, { isDefault: false });
 		}
 
-		// Map request fields to entity fields
 		const address = addressRepo.create({
 			recipientName: addressData.fullName,
 			recipientPhone: addressData.phoneNumber,
 			streetAddress: addressData.street,
 			ward: addressData.ward,
 			district: addressData.district,
-			city: addressData.province || addressData.city || "", // Support both field names
+			city: addressData.province || addressData.city || "",
 			postalCode: addressData.postalCode,
-			isDefault: shouldBeDefault, // Tự động set default cho địa chỉ đầu tiên
+			isDefault: shouldBeDefault,
 			type: addressData.type || "HOME",
 			notes: addressData.notes,
 			userId,
@@ -198,12 +184,10 @@ class UserService {
 			throw new ApiException(ErrorCode.NOT_FOUND, "Address not found");
 		}
 
-		// Nếu set làm mặc định, bỏ default của các địa chỉ khác
 		if (updateData.isDefault) {
 			await addressRepo.update({ userId, isDefault: true }, { isDefault: false });
 		}
 
-		// Map request fields to entity fields (same as addAddress)
 		if (updateData.fullName !== undefined) address.recipientName = updateData.fullName;
 		if (updateData.phoneNumber !== undefined) address.recipientPhone = updateData.phoneNumber;
 		if (updateData.street !== undefined) address.streetAddress = updateData.street;
@@ -233,14 +217,8 @@ class UserService {
 		}
 	}
 
-	// ✅ REMOVED - Wishlist service methods đã được xóa
 
-	// ✅ REMOVED - Order service methods đã được xóa vì trùng lặp
-	// - getUserOrders -> USE OrderService.getMyOrders
-	// - getOrderDetail -> USE OrderService.getOrderById
-	// - cancelOrder -> USE OrderService.cancelOrder
 
-	// Quản lý đánh giá
 	async getUserReviews(userId: string) {
 		const reviewRepo = AppDataSource.getRepository(Review);
 
@@ -251,12 +229,10 @@ class UserService {
 		});
 	}
 
-	// Admin functions
 	async updateUserStatus(userId: string, status: string) {
 		const user = await this.userRepo.findOneBy({ id: userId });
 		if (!user) throw new ApiException(ErrorCode.NOT_FOUND, "User not found");
 
-		// Validate status
 		const validStatuses = ["active", "inactive", "blocked", "pending"];
 		if (!validStatuses.includes(status)) {
 			throw new ApiException(ErrorCode.BAD_REQUEST, "Invalid status");
@@ -266,23 +242,19 @@ class UserService {
 		return await this.userRepo.save(user);
 	}
 
-	// optimized unified updateProfile: partial update + optional avatar upload
 	async updateProfile(userId: string, updateData: Partial<User>, file?: Express.Multer.File): Promise<UserRes> {
 		const user = await this.userRepo.findOneBy({ id: userId });
 		if (!user) throw new ApiException(ErrorCode.NOT_FOUND, "User not found");
 
 		if (user.role === "admin") throw new ApiException(ErrorCode.AdminActionNotAllowedException);
 
-		// Helper to check meaningful value
 		const isMeaningful = (v: any) => v !== undefined && v !== null && !(typeof v === "string" && v.trim() === "");
 
-		// Collect only allowed updatable keys from updateData
 		const forbidden = new Set(["id", "createdAt", "avatar", "avatarHistory", "role", "accountStatus"]);
 		const updatableKeys = Object.keys(updateData || {}).filter(
 			(k) => !forbidden.has(k) && isMeaningful((updateData as any)[k]),
 		);
 
-		// No-op if nothing provided and no file
 		if (updatableKeys.length === 0 && !file) {
 			return new UserRes({
 				id: user.id,
@@ -295,7 +267,6 @@ class UserService {
 			});
 		}
 
-		// Phone validation + uniqueness (only if phone provided and changed)
 		if (isMeaningful((updateData as any).phoneNumber) && (updateData as any).phoneNumber !== user.phoneNumber) {
 			VALIDATION.isPhoneNumberValid(String((updateData as any).phoneNumber));
 			const existing = await this.userRepo.findOneBy({ phoneNumber: (updateData as any).phoneNumber });
@@ -303,7 +274,6 @@ class UserService {
 				throw new ApiException(ErrorCode.BAD_REQUEST, "Phone number already exists");
 		}
 
-		// Password handling (validate & hash)
 		if (isMeaningful((updateData as any).password)) {
 			const raw = String((updateData as any).password);
 			if (!VALIDATION.isPasswordStrong(raw))
@@ -311,19 +281,16 @@ class UserService {
 			(user as any).password = await bcrypt.hash(raw, 10);
 		}
 
-		// Apply other fields
 		for (const key of updatableKeys) {
-			if (key === "password") continue; // already handled
+			if (key === "password") continue;
 			(user as any)[key] = (updateData as any)[key];
 		}
 
-		// Prepare avatar upload if file present
 		let newlyUploaded: { url: string; publicId: string } | null = null;
 		let toDeletePublicIds: string[] = [];
 		if (file) {
 			newlyUploaded = await UploadService.uploadAvatar(file, userId);
 
-			// Prepare new history array but don't delete old ones yet
 			const prevHistory = Array.isArray(user.avatarHistory) ? [...user.avatarHistory] : [];
 			const newEntry = {
 				url: newlyUploaded.url,
@@ -334,7 +301,6 @@ class UserService {
 
 			if (newHistory.length > 3) {
 				const overflow = newHistory.slice(3);
-				// mark publicIds to delete after successful save
 				toDeletePublicIds = overflow.map((i) => i.publicId).filter(Boolean);
 			}
 
@@ -342,11 +308,9 @@ class UserService {
 			user.avatar = newlyUploaded.url;
 		}
 
-		// Save in DB. If save fails and we uploaded a new image, delete it to avoid orphaned image
 		try {
 			const saved = await this.userRepo.save(user);
 
-			// After successful save: delete overflowed old avatars (best-effort)
 			if (toDeletePublicIds.length > 0) {
 				UploadService.deleteMultipleImages(toDeletePublicIds).catch((err) => {
 					console.error("Failed to delete old avatar(s)", err);
@@ -363,7 +327,6 @@ class UserService {
 				gender: saved.gender,
 			});
 		} catch (err) {
-			// rollback: delete newly uploaded image to avoid orphan
 			if (newlyUploaded && newlyUploaded.publicId) {
 				try {
 					await UploadService.deleteImage(newlyUploaded.publicId);
@@ -375,7 +338,6 @@ class UserService {
 		}
 	}
 
-	// Get user's default address
 	async getDefaultAddress(userId: string): Promise<Address | null> {
 		const addressRepo = AppDataSource.getRepository(Address);
 		const defaultAddress = await addressRepo.findOne({

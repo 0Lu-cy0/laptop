@@ -56,7 +56,6 @@ const UIShowcase: React.FC = () => {
 				🎨 UI Components Showcase
 			</h1>
 
-			{/* Buttons Section */}
 			<Section>
 				<h2>Buttons</h2>
 				<p>Modern button components với nhiều variants và animations</p>
@@ -84,7 +83,6 @@ const UIShowcase: React.FC = () => {
 				</Button>
 			</Section>
 
-			{/* Cards Section */}
 			<Section>
 				<h2>Cards</h2>
 				<p>Beautiful card components với hover effects</p>
@@ -110,7 +108,6 @@ const UIShowcase: React.FC = () => {
 				</Grid>
 			</Section>
 
-			{/* Badges Section */}
 			<Section>
 				<h2>Badges</h2>
 				<p>Colorful badges cho nhiều trường hợp sử dụng</p>
@@ -136,7 +133,6 @@ const UIShowcase: React.FC = () => {
 				</FlexGroup>
 			</Section>
 
-			{/* Product Card Example */}
 			<Section>
 				<h2>Product Card Example</h2>
 				<p>Ví dụ card sản phẩm sử dụng các components</p>
@@ -224,7 +220,6 @@ const UIShowcase: React.FC = () => {
 				</Grid>
 			</Section>
 
-			{/* Loading State */}
 			<Section>
 				<h2>Loading State</h2>
 				<p>Beautiful loading spinner</p>
@@ -233,7 +228,6 @@ const UIShowcase: React.FC = () => {
 				</Card>
 			</Section>
 
-			{/* Empty State */}
 			<Section>
 				<h2>Empty States</h2>
 				<p>Friendly empty state messages</p>
@@ -259,7 +253,6 @@ const UIShowcase: React.FC = () => {
 				</Grid>
 			</Section>
 
-			{/* Colors */}
 			<Section>
 				<h2>Color Palette</h2>
 				<p>Hệ thống màu sắc của ứng dụng</p>

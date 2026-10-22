@@ -5,15 +5,12 @@ export interface CreateProductRequest {
 	description: string;
 	price: number;
 	stock: number;
-	// Option 1: Truyền ID (cách cũ)
 	categoryId?: string;
 	brandId?: string;
-	// Option 2: Truyền tên (cách mới, ưu tiên hơn)
 	categoryName?: string;
 	brandName?: string;
 	images?: string[];
 	status?: "ACTIVE" | "INACTIVE" | "OUT_OF_STOCK";
-	// Thông tin specifications
 	specifications?: {
 		processor?: string;
 		ram?: string;
@@ -31,14 +28,11 @@ export interface UpdateProductRequest {
 	description?: string;
 	price?: number;
 	stock?: number;
-	// Option 1: Truyền ID (cách cũ)
 	categoryId?: string;
 	brandId?: string;
-	// Option 2: Truyền tên (cách mới, ưu tiên hơn)
 	categoryName?: string;
 	brandName?: string;
 	status?: "ACTIVE" | "INACTIVE" | "OUT_OF_STOCK";
-	// Thông tin specifications
 	specifications?: {
 		processor?: string;
 		ram?: string;

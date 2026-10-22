@@ -10,12 +10,11 @@ export class OrderItem extends AbstractEntity {
 	quantity!: number;
 
 	@Column({ type: "decimal", precision: 12, scale: 2 })
-	price!: number; // Giá tại thời điểm mua
+	price!: number;
 
 	@Column({ type: "decimal", precision: 12, scale: 2 })
-	totalPrice!: number; // quantity * price
+	totalPrice!: number;
 
-	// Lưu thông tin sản phẩm tại thời điểm mua (để backup khi sản phẩm bị xóa)
 	@Column({ type: "varchar", length: 255 })
 	productName!: string;
 
@@ -26,9 +25,8 @@ export class OrderItem extends AbstractEntity {
 	productImage?: string;
 
 	@Column({ type: "text", nullable: true })
-	productSpecs?: string; // Thông số kỹ thuật tại thời điểm mua
+	productSpecs?: string;
 
-	// Relations
 	@ManyToOne(() => Order, (order) => order.items, { onDelete: "CASCADE" })
 	@JoinColumn({ name: "orderId" })
 	order!: Order;

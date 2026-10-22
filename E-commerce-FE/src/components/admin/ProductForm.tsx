@@ -52,18 +52,18 @@ const ProductForm: React.FC<ProductFormProps> = ({ laptop, onSubmit, onCancel })
 		},
 	});
 
-	// Auto-generate slug from name
+	
 	const generateSlug = (name: string) => {
 		return name
 			.toLowerCase()
-			.replace(/[^a-z0-9\s-]/g, "") // Remove special characters
-			.replace(/\s+/g, "-") // Replace spaces with hyphens
-			.replace(/-+/g, "-") // Replace multiple hyphens with single hyphen
+			.replace(/[^a-z0-9\s-]/g, "") 
+			.replace(/\s+/g, "-") 
+			.replace(/-+/g, "-") 
 			.trim();
 	};
 
 	useEffect(() => {
-		// Fetch categories and brands
+		
 		const fetchData = async () => {
 			try {
 				const categoriesData = await categoryService.getAllCategories();
@@ -98,7 +98,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ laptop, onSubmit, onCancel })
 		try {
 			setLoading(true);
 
-			// Create FormData for multipart/form-data request
+			
 			const formData = new FormData();
 			formData.append("name", data.name);
 			formData.append("sku", data.sku);
@@ -110,17 +110,15 @@ const ProductForm: React.FC<ProductFormProps> = ({ laptop, onSubmit, onCancel })
 			formData.append("brandName", data.brandName);
 			formData.append("status", data.status);
 
-			// Add images to FormData
+			
 			if (data.images) {
 				for (let i = 0; i < data.images.length; i++) {
 					formData.append("images", data.images[i]);
 				}
 			}
 
-			// Debug FormData
-			console.log("FormData contents:");
+			
 			for (let pair of formData.entries()) {
-				console.log(pair[0] + ": ", pair[1]);
 			}
 
 			let result;
@@ -148,7 +146,6 @@ const ProductForm: React.FC<ProductFormProps> = ({ laptop, onSubmit, onCancel })
 	return (
 		<Box component="form" onSubmit={handleSubmit(onFormSubmit)}>
 			<Grid container spacing={3}>
-				{/* Basic Information */}
 				<Grid item xs={12}>
 					<Typography variant="h6" gutterBottom>
 						Thông tin cơ bản
@@ -169,7 +166,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ laptop, onSubmit, onCancel })
 								helperText={errors.name?.message}
 								onChange={(e) => {
 									field.onChange(e);
-									// Auto-generate slug if slug is empty
+									
 									setValue("slug", generateSlug(e.target.value));
 								}}
 							/>
@@ -354,7 +351,6 @@ const ProductForm: React.FC<ProductFormProps> = ({ laptop, onSubmit, onCancel })
 					/>
 				</Grid>
 
-				{/* Form Actions */}
 				<Grid item xs={12}>
 					<Box sx={{ display: "flex", gap: 2, justifyContent: "flex-end" }}>
 						<Button type="button" variant="outlined" onClick={onCancel} disabled={loading}>

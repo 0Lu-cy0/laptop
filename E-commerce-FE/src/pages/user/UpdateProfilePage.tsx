@@ -107,7 +107,6 @@ const ProfilePage: React.FC = () => {
 
 				<Paper sx={{ p: 4, borderRadius: 2 }}>
 					<Box component="form" onSubmit={handleSubmit(onSubmit)}>
-						{/* Avatar Section */}
 						<Box sx={{ display: "flex", alignItems: "center", mb: 4 }}>
 							<Box sx={{ position: "relative", mr: 3 }}>
 								<Avatar
@@ -149,7 +148,6 @@ const ProfilePage: React.FC = () => {
 							</Box>
 						</Box>
 
-						{/* Form Fields */}
 						<Grid container spacing={3}>
 							<Grid item xs={12} sm={6}>
 								<TextField

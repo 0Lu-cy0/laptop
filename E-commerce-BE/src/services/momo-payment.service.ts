@@ -39,12 +39,9 @@ export class MoMoPaymentService {
 	async createPayment(paymentData: MoMoPaymentRequest): Promise<MoMoPaymentResponse> {
 		const { orderId, amount, orderInfo, redirectUrl, ipnUrl, extraData = "" } = paymentData;
 
-		// MOCK MODE: Chỉ mock khi có biến MOCK_MOMO_PAYMENT=true
 		const shouldMock = process.env.MOCK_MOMO_PAYMENT === "true";
 		if (shouldMock && process.env.NODE_ENV === "development") {
-			console.log("🎯 DEVELOPMENT MODE: Using MoMo mock response");
 
-			// ✅ Tạo mock payment URL với format đúng - không duplicate orderNumber
 			const successUrl = `${redirectUrl}${redirectUrl.includes("?") ? "&" : "?"}resultCode=0`;
 			const failUrl = `${redirectUrl}${redirectUrl.includes("?") ? "&" : "?"}resultCode=1`;
 
@@ -114,10 +111,9 @@ export class MoMoPaymentService {
 		}
 
 		const requestId = `${orderId}_${Date.now()}`;
-		const requestType = "captureWallet"; // ✅ Sửa theo MoMo v2 chuẩn
+		const requestType = "captureWallet";
 		const integerAmount = Math.round(Number(amount));
 
-		// ✅ MoMo v2 signature order chuẩn với field names đúng
 		const rawSignature = [
 			`accessKey=${this.accessKey}`,
 			`amount=${integerAmount}`,
@@ -131,29 +127,23 @@ export class MoMoPaymentService {
 			`requestType=${requestType}`,
 		].join("&");
 
-		console.log("🎯 Raw signature string:", rawSignature);
-		console.log("🎯 Secret key:", this.secretKey);
 
 		const signature = crypto.createHmac("sha256", this.secretKey).update(rawSignature).digest("hex");
-		console.log("🎯 Generated signature:", signature);
 
 		const requestBody = {
 			partnerCode: this.partnerCode,
-			// ✅ Bỏ accessKey - chỉ dùng để ký signature
 			requestId,
-			amount: integerAmount, // ✅ Số nguyên, không phải string
+			amount: integerAmount,
 			orderId,
 			orderInfo,
-			redirectUrl: redirectUrl, // ✅ Đúng field name
-			ipnUrl: ipnUrl, // ✅ Đúng field name
+			redirectUrl: redirectUrl,
+			ipnUrl: ipnUrl,
 			requestType,
 			extraData,
 			lang: "vi",
 			signature,
 		};
 		try {
-			console.log("🎯 MoMo Request Body:", JSON.stringify(requestBody, null, 2));
-			console.log("🎯 MoMo Endpoint:", this.endpoint);
 
 			const response = await axios.post(this.endpoint, requestBody, {
 				headers: {
@@ -165,7 +155,6 @@ export class MoMoPaymentService {
 				timeout: 30000,
 			});
 
-			console.log("🎯 MoMo Response:", JSON.stringify(response.data, null, 2));
 			return response.data;
 		} catch (error) {
 			console.error("🚨 MoMo Error Details:", {
@@ -185,9 +174,7 @@ export class MoMoPaymentService {
 	verifySignature(data: any): boolean {
 		const { signature } = data;
 
-		// Mock mode: Accept mock_signature
 		if (signature === "mock_signature" && process.env.MOCK_MOMO_PAYMENT === "true") {
-			console.log("✅ Mock signature accepted");
 			return true;
 		}
 

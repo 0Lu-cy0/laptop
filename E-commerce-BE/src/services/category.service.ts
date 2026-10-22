@@ -30,7 +30,6 @@ export class CategoryService {
 		}));
 	}
 
-	// Lấy danh sách categories đơn giản cho dropdown (chỉ id và name)
 	async getSimpleCategories(isActive?: boolean): Promise<Array<{ id: string; name: string }>> {
 		const queryBuilder = this.categoryRepository
 			.createQueryBuilder("category")
@@ -88,7 +87,6 @@ export class CategoryService {
 		image?: string;
 		sortOrder?: number;
 	}) {
-		// Check if category with same name or slug exists
 		const existing = await this.categoryRepository
 			.createQueryBuilder("category")
 			.where("category.name = :name OR category.slug = :slug", {
@@ -118,7 +116,6 @@ export class CategoryService {
 	) {
 		const category = await this.getCategoryById(id);
 
-		// Check if updating name/slug conflicts with existing
 		if (data.name || data.slug) {
 			const existing = await this.categoryRepository
 				.createQueryBuilder("category")
@@ -144,7 +141,6 @@ export class CategoryService {
 	async deleteCategory(id: string) {
 		const category = await this.getCategoryById(id);
 
-		// Check if category has products
 		const productCount = await this.categoryRepository
 			.createQueryBuilder("category")
 			.leftJoin("category.products", "products")

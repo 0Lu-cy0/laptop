@@ -46,25 +46,6 @@ import {
 import { tokens } from "../../theme/tokens";
 import toast from "react-hot-toast";
 
-/**
- * AdminSecurityPage — trang giám sát an ninh cascade YC4 (route /admin/security).
- *
- * Hiển thị trạng thái sidecar chấm điểm, danh sách phiên bị gắn cờ
- * `stepup_required` (do cascade quyết định BLOCK), dòng quyết định mới nhất,
- * và cho phép admin Gỡ cờ / Ban thủ công. Hệ thống KHÔNG tự ban.
- *
- * Contract backend duy nhất (SPEC v1.2 §1.4 + Đ6, ADR-YC4-08 — BE là chuẩn):
- *   GET  /api/admin/security/flagged          -> ApiResponse.success({ sessions, fallback })
- *   GET  /api/admin/security/decisions?limit=N -> ApiResponse.success({ decisions })
- *   POST /api/admin/security/unflag {user_id}
- *   POST /api/admin/security/ban {user_id} — nút Ban PHẢI đi qua route này
- *        để BE ghi audit `admin_ban` (F-W6-F4); handler /ban tự đổi status
- *        user thành blocked và gỡ cờ. Giới hạn RC-7 giữ nguyên: ban không
- *        revoke token đang sống.
- * Payload lệch dạng (thiếu sessions/decisions, dạng mảng/`items`) ném lỗi
- * qua helper thuần ./securityPayload và lộ thành lỗi tải dữ liệu nhìn thấy
- * được — không nuốt thành trạng thái trống im lặng (F-S1).
- */
 
 const levelChipColor = (level?: string): "success" | "warning" | "error" | "default" => {
 	switch ((level || "").toUpperCase()) {
@@ -109,25 +90,23 @@ const AdminSecurityPage: React.FC = () => {
 			else setRefreshing(true);
 			setError(null);
 
-			const [flaggedRes, decisionsRes] = await Promise.all([
+			const [flaggedRes, decisionsRes, healthRes] = await Promise.all([
 				api.get("/admin/security/flagged"),
 				api.get("/admin/security/decisions", { params: { limit: 1 } }),
+				api.get("/admin/security/health"),
 			]);
 
-			// Contract duy nhất (SPEC v1.2 Đ6): đọc payload.sessions / payload.decisions.
-			// Helper thuần ném lỗi khi payload lệch dạng -> rơi xuống catch dưới đây
-			// và lộ thành trạng thái lỗi tải dữ liệu, không nuốt thành [] im lặng.
 			const flaggedPayload = flaggedRes.data?.data ?? flaggedRes.data;
 			const { sessions, fallback } = parseFlaggedPayload(flaggedPayload);
 			setFlagged(sessions);
-			// Backend gắn fallback: true khi Redis trống và phải đọc từ log dự phòng (§S10 đường 6).
 			setFallbackFromLog(fallback);
 
 			const decisionsPayload = decisionsRes.data?.data ?? decisionsRes.data;
 			const decisions = parseDecisionsPayload(decisionsPayload);
 			setLatestDecision(decisions.length > 0 ? decisions[0] : null);
 
-			setSidecarDown(false);
+			const healthPayload = healthRes.data?.data ?? healthRes.data;
+			setSidecarDown(healthPayload?.sidecar?.ok !== true);
 		} catch (err: any) {
 			console.error("Error fetching security data:", err);
 			setError(
@@ -169,11 +148,6 @@ const AdminSecurityPage: React.FC = () => {
 		if (!targetUser) return;
 		try {
 			setActing(true);
-			// Ban thủ công PHẢI qua route hợp đồng POST /api/admin/security/ban
-			// (SPEC v1.2 Đ6 / F-W6-F4) để BE ghi audit `admin_ban`; handler /ban
-			// phía BE tự đổi status user -> blocked và gỡ cờ step-up (RC-4).
-			// Không đi tắt qua userService.updateUserStatus + /unflag riêng.
-			// LƯU Ý giới hạn RC-7 đã biết: không revoke token đang sống của user bị ban.
 			await api.post("/admin/security/ban", { user_id: targetUser.user_id });
 			setFlagged((prev) => prev.filter((s) => s.user_id !== targetUser.user_id));
 			toast.success(`Đã ban thủ công người dùng ${targetUser.user_id}. Hệ thống không tự ban — thao tác này do admin thực hiện.`);
@@ -192,7 +166,6 @@ const AdminSecurityPage: React.FC = () => {
 	return (
 		<AdminLayout>
 			<Box sx={{ p: { xs: 2, md: 3 }, maxWidth: 1280, mx: "auto" }}>
-				{/* Header */}
 				<Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 2, flexWrap: "wrap", gap: 1 }}>
 					<Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
 						<SecurityIcon sx={{ fontSize: 32, color: tokens.colors.primary.main }} aria-hidden />
@@ -216,13 +189,21 @@ const AdminSecurityPage: React.FC = () => {
 					</Button>
 				</Box>
 
-				{/* Banner trạng thái sidecar */}
 				{loading ? null : error ? (
 					<Alert severity="error" sx={{ mb: 2 }} action={<Button color="inherit" size="small" onClick={() => fetchData()}>Thử lại</Button>}>
 						<Typography sx={{ fontWeight: tokens.typography.fontWeight.semiBold }}>
 							Không lấy được trạng thái cascade (sidecar hoặc API giám sát không phản hồi).
 						</Typography>
 						<Typography variant="body2">{error}</Typography>
+					</Alert>
+				) : sidecarDown ? (
+					<Alert severity="warning" sx={{ mb: 2 }}>
+						<Typography sx={{ fontWeight: tokens.typography.fontWeight.semiBold }}>
+							Sidecar cascade chưa chạy
+						</Typography>
+						<Typography variant="body2">
+							BE đang ở chế độ log-only (chỉ ghi log, chưa chấm điểm thật) nên các quyết định hiển thị có thể là ERROR. Hãy khởi động sidecar cascade (cổng 8123) để trang giám sát nhận quyết định SAFE / WARN / BLOCK thật.
+						</Typography>
 					</Alert>
 				) : fallbackFromLog ? (
 					<Alert severity="warning" sx={{ mb: 2 }}>
@@ -245,7 +226,6 @@ const AdminSecurityPage: React.FC = () => {
 				)}
 
 				<Grid container spacing={2} sx={{ mb: 2 }}>
-					{/* Dòng quyết định mới nhất */}
 					<Grid item xs={12} md={4}>
 						<Card sx={{ height: "100%" }}>
 							<CardContent>
@@ -291,7 +271,6 @@ const AdminSecurityPage: React.FC = () => {
 						</Card>
 					</Grid>
 
-					{/* Thống kê nhanh */}
 					<Grid item xs={12} md={8}>
 						<Card sx={{ height: "100%" }}>
 							<CardContent>
@@ -334,7 +313,6 @@ const AdminSecurityPage: React.FC = () => {
 					</Grid>
 				</Grid>
 
-				{/* Bảng phiên bị gắn cờ */}
 				<Card>
 					<CardContent>
 						<Typography variant="subtitle1" sx={{ fontWeight: tokens.typography.fontWeight.semiBold, color: tokens.colors.text.primary, mb: 1.5 }}>
@@ -345,8 +323,6 @@ const AdminSecurityPage: React.FC = () => {
 								<CircularProgress />
 							</Box>
 						) : error ? (
-							// Lỗi tải dữ liệu (gồm payload lệch contract) phải lộ rõ —
-							// KHÔNG render EmptyState như thể không có phiên nào (TC-22 iii).
 							<Alert severity="error">
 								Không tải được dữ liệu phiên bị gắn cờ: {error}
 							</Alert>
@@ -431,7 +407,6 @@ const AdminSecurityPage: React.FC = () => {
 					</CardContent>
 				</Card>
 
-				{/* Dialog xác nhận ban thủ công */}
 				<Dialog open={banDialogOpen} onClose={() => !acting && setBanDialogOpen(false)}>
 					<DialogTitle sx={{ color: tokens.colors.error.main, fontWeight: tokens.typography.fontWeight.semiBold }}>
 						Xác nhận ban thủ công

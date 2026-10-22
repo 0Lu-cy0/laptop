@@ -38,7 +38,7 @@ export interface CreateStoreLocationRequest {
 export interface UpdateStoreLocationRequest extends Partial<CreateStoreLocationRequest> {}
 
 class StoreLocationService {
-	// Public APIs
+	
 	async getStoreLocations(): Promise<StoreLocation[]> {
 		const response = await api.get("/store-locations");
 		return response.data.data;
@@ -49,7 +49,7 @@ class StoreLocationService {
 		return response.data.data;
 	}
 
-	// Admin APIs
+	
 	async getAllStoreLocationsAdmin(): Promise<StoreLocation[]> {
 		const response = await api.get("/store-locations/admin/all");
 		return response.data.data;

@@ -6,7 +6,7 @@ import { tokens } from "../../theme/tokens";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
-// Fix for default marker icon
+
 import icon from "leaflet/dist/images/marker-icon.png";
 import iconShadow from "leaflet/dist/images/marker-shadow.png";
 
@@ -35,7 +35,7 @@ export interface AddressComponents {
 	fullAddress?: string;
 }
 
-// Component để xử lý click event trên map
+
 function LocationMarker({ onLocationSelect }: { onLocationSelect: (lat: number, lng: number) => void }) {
 	const [position, setPosition] = useState<L.LatLng | null>(null);
 
@@ -46,7 +46,7 @@ function LocationMarker({ onLocationSelect }: { onLocationSelect: (lat: number, 
 		},
 	});
 
-	// Fix map size khi container thay đổi (ví dụ: dialog mở)
+	
 	useEffect(() => {
 		const handleResize = () => {
 			setTimeout(() => {
@@ -55,7 +55,7 @@ function LocationMarker({ onLocationSelect }: { onLocationSelect: (lat: number, 
 		};
 
 		window.addEventListener("resize", handleResize);
-		// Gọi ngay lập tức khi component mount
+		
 		handleResize();
 
 		return () => {
@@ -68,7 +68,7 @@ function LocationMarker({ onLocationSelect }: { onLocationSelect: (lat: number, 
 
 const MapPicker: React.FC<MapPickerProps> = ({
 	onLocationSelect,
-	initialLat = 10.8231, // Tọa độ mặc định: TP.HCM
+	initialLat = 10.8231, 
 	initialLng = 106.6297,
 	initialCenter,
 	height = "400px",
@@ -76,11 +76,11 @@ const MapPicker: React.FC<MapPickerProps> = ({
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 
-	// Sử dụng initialCenter nếu được cung cấp, nếu không dùng initialLat/initialLng
+	
 	const centerLat = initialCenter ? initialCenter[0] : initialLat;
 	const centerLng = initialCenter ? initialCenter[1] : initialLng;
 
-	// Hàm reverse geocoding sử dụng Nominatim (OpenStreetMap)
+	
 	const reverseGeocode = async (lat: number, lng: number): Promise<AddressComponents | undefined> => {
 		try {
 			setLoading(true);
@@ -102,7 +102,7 @@ const MapPicker: React.FC<MapPickerProps> = ({
 
 			const address = data.address;
 
-			// Extract các thành phần địa chỉ
+			
 			const addressComponents: AddressComponents = {
 				province:
 					address.province ||
@@ -143,7 +143,7 @@ const MapPicker: React.FC<MapPickerProps> = ({
 		[onLocationSelect],
 	);
 
-	// Get user's current location on mount
+	
 	useEffect(() => {
 		if (navigator.geolocation) {
 			navigator.geolocation.getCurrentPosition(
@@ -151,8 +151,6 @@ const MapPicker: React.FC<MapPickerProps> = ({
 					handleLocationSelect(position.coords.latitude, position.coords.longitude);
 				},
 				(error) => {
-					console.log("Could not get user location:", error);
-					// Fallback to default location
 				},
 			);
 		}

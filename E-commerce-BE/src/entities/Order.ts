@@ -17,7 +17,7 @@ export enum OrderStatus {
 }
 
 export enum PaymentMethod {
-	COD = "COD", // Cash on Delivery
+	COD = "COD",
 	BANK_TRANSFER = "BANK_TRANSFER",
 	CREDIT_CARD = "CREDIT_CARD",
 	E_WALLET = "E_WALLET",
@@ -27,25 +27,25 @@ export enum PaymentMethod {
 @Entity("orders")
 export class Order extends AbstractEntity {
 	@Column({ type: "varchar", length: 50, unique: true })
-	orderNumber!: string; // ORD-20241016-001
+	orderNumber!: string;
 
 	@Column({ type: "decimal", precision: 12, scale: 2 })
-	subtotalAmount!: number; // Tổng tiền hàng
+	subtotalAmount!: number;
 
 	@Column({ type: "decimal", precision: 12, scale: 2, default: 0 })
 	shippingFee!: number;
 
 	@Column({ type: "decimal", precision: 12, scale: 2, default: 0 })
-	taxAmount!: number; // Thuế
+	taxAmount!: number;
 
 	@Column({ type: "decimal", precision: 12, scale: 2, default: 0 })
 	discountAmount!: number;
 
 	@Column({ type: "decimal", precision: 12, scale: 2 })
-	totalAmount!: number; // Tổng cuối cùng
+	totalAmount!: number;
 
 	@Column({ type: "int" })
-	totalItems!: number; // Tổng số lượng sản phẩm
+	totalItems!: number;
 
 	@Column({ type: "enum", enum: OrderStatus, default: OrderStatus.PENDING })
 	status!: OrderStatus;
@@ -57,20 +57,19 @@ export class Order extends AbstractEntity {
 	paymentStatus!: CommonPaymentStatus;
 
 	@Column({ type: "varchar", length: 255, nullable: true })
-	paymentTransactionId?: string; // ID giao dịch thanh toán
+	paymentTransactionId?: string;
 
-	// Shipping Information
 	@Column({ type: "varchar", length: 255 })
 	shippingAddress!: string;
 
 	@Column({ type: "varchar", length: 100 })
-	shippingWard!: string; // Phường/Xã
+	shippingWard!: string;
 
 	@Column({ type: "varchar", length: 100 })
-	shippingDistrict!: string; // Quận/Huyện
+	shippingDistrict!: string;
 
 	@Column({ type: "varchar", length: 100 })
-	shippingCity!: string; // Tỉnh/Thành phố
+	shippingCity!: string;
 
 	@Column({ type: "varchar", length: 20 })
 	shippingPhone!: string;
@@ -82,21 +81,20 @@ export class Order extends AbstractEntity {
 	customerEmail?: string;
 
 	@Column({ type: "text", nullable: true })
-	notes?: string; // Ghi chú của khách hàng
+	notes?: string;
 
 	@Column({ type: "text", nullable: true })
-	adminNotes?: string; // Ghi chú của admin
+	adminNotes?: string;
 
 	@Column({ type: "varchar", length: 50, nullable: true })
-	pendingCouponCode?: string; // Coupon code chờ xử lý (chỉ apply sau khi payment thành công)
+	pendingCouponCode?: string;
 
 	@Column({ type: "varchar", length: 100, nullable: true })
-	trackingNumber?: string; // Mã vận đơn
+	trackingNumber?: string;
 
 	@Column({ type: "varchar", length: 100, nullable: true })
-	shippingProvider?: string; // Đơn vị vận chuyển
+	shippingProvider?: string;
 
-	// Timestamps
 	@Column({ type: "timestamp", nullable: true })
 	confirmedAt?: Date;
 
@@ -112,14 +110,12 @@ export class Order extends AbstractEntity {
 	@Column({ type: "text", nullable: true })
 	cancelReason?: string;
 
-	// Email tracking
 	@Column({ type: "boolean", default: false })
 	emailSent!: boolean;
 
 	@Column({ type: "timestamp", nullable: true })
 	emailSentAt?: Date;
 
-	// Relations
 	@ManyToOne(() => User, (user) => user.orders)
 	@JoinColumn({ name: "userId" })
 	user!: User;
@@ -130,11 +126,9 @@ export class Order extends AbstractEntity {
 	@OneToMany(() => OrderItem, (orderItem) => orderItem.order, { cascade: true })
 	items!: OrderItem[];
 
-	// One-to-one with payment (optional)
 	@OneToOne(() => Payment, (payment) => payment.order, { cascade: true, nullable: true })
 	payment?: Payment;
 
-	// Applied coupon (nullable)
 	@ManyToOne(() => Coupon, { nullable: true })
 	@JoinColumn({ name: "couponId" })
 	coupon?: Coupon;

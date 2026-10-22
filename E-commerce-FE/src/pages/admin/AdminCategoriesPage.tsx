@@ -71,7 +71,6 @@ const AdminCategoriesPage: React.FC = () => {
 		try {
 			setLoading(true);
 			const response = await categoryService.getAllCategories();
-			console.log("Categories response:", response);
 			setCategories(response || []);
 		} catch (error: any) {
 			console.error("Error fetching categories:", error);
@@ -123,7 +122,7 @@ const AdminCategoriesPage: React.FC = () => {
 		if (file) {
 			setFormData({ ...formData, file });
 
-			// Create preview
+			
 			const reader = new FileReader();
 			reader.onload = (e) => {
 				setPreviewImage(e.target?.result as string);
@@ -219,7 +218,6 @@ const AdminCategoriesPage: React.FC = () => {
 	return (
 		<AdminLayout>
 			<Box sx={{ p: 3 }}>
-				{/* Header */}
 				<Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3 }}>
 					<Typography
 						variant="h4"
@@ -239,7 +237,6 @@ const AdminCategoriesPage: React.FC = () => {
 					</Button>
 				</Box>
 
-				{/* Success/Error Messages */}
 				{success && (
 					<Alert severity="success" sx={{ mb: 2 }} onClose={() => setSuccess(null)}>
 						{success}
@@ -251,7 +248,6 @@ const AdminCategoriesPage: React.FC = () => {
 					</Alert>
 				)}
 
-				{/* Categories Table */}
 				<Card elevation={3}>
 					<CardContent>
 						<TableContainer component={Paper}>
@@ -372,7 +368,6 @@ const AdminCategoriesPage: React.FC = () => {
 					</CardContent>
 				</Card>
 
-				{/* Add/Edit Dialog */}
 				<Dialog open={dialogOpen} onClose={handleCloseDialog} maxWidth="sm" fullWidth>
 					<form onSubmit={handleSubmit}>
 						<DialogTitle>{editingCategory ? "Chỉnh sửa Danh mục" : "Thêm Danh mục mới"}</DialogTitle>
@@ -428,7 +423,6 @@ const AdminCategoriesPage: React.FC = () => {
 									label="Trạng thái hoạt động"
 								/>
 
-								{/* File Upload */}
 								<Box>
 									<Button
 										component="label"

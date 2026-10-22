@@ -1,4 +1,3 @@
-// src/entity/AbstractEntity.ts
 import "reflect-metadata";
 import { PrimaryGeneratedColumn, CreateDateColumn, UpdateDateColumn, BaseEntity } from "typeorm";
 

@@ -135,7 +135,6 @@ const options: swaggerJsdoc.Options = {
 						isActive: { type: "boolean" },
 					},
 				},
-				// Brand create / update request bodies
 				BrandCreateRequest: {
 					type: "object",
 					required: ["name", "slug"],
@@ -160,7 +159,6 @@ const options: swaggerJsdoc.Options = {
 						isActive: { type: "boolean" },
 					},
 				},
-				// Brand list/collection response
 				BrandListResponse: {
 					type: "object",
 					properties: {
@@ -170,7 +168,6 @@ const options: swaggerJsdoc.Options = {
 						limit: { type: "integer" },
 					},
 				},
-				// Cart / checkout related schemas
 				CartProduct: {
 					type: "object",
 					properties: {
@@ -205,7 +202,6 @@ const options: swaggerJsdoc.Options = {
 						totalAmount: { type: "number" },
 					},
 				},
-				// New schema: Update cart item quantity
 				UpdateCartItemRequest: {
 					type: "object",
 					required: ["quantity"],
@@ -213,7 +209,6 @@ const options: swaggerJsdoc.Options = {
 						quantity: { type: "integer", minimum: 1, example: 1 },
 					},
 				},
-				// Payment related schemas
 				CreatePaymentRequest: {
 					type: "object",
 					required: ["orderNumber", "method"],
@@ -410,7 +405,6 @@ export const setupSwagger = (app: Application): void => {
 		res.send(swaggerSpec);
 	});
 
-	console.log("📚 Swagger docs available at http://localhost:3052/api-docs");
 };
 
 export default swaggerSpec;

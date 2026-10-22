@@ -1,10 +1,8 @@
 import multer from "multer";
 import path from "path";
 
-// Sử dụng memory storage thay vì disk storage
 const storage = multer.memoryStorage();
 
-// File filter for images only
 const fileFilter = (req: any, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
 	if (file.mimetype.startsWith("image/")) {
 		cb(null, true);
@@ -13,12 +11,11 @@ const fileFilter = (req: any, file: Express.Multer.File, cb: multer.FileFilterCa
 	}
 };
 
-// Multer configuration
 const upload = multer({
 	storage: storage,
 	fileFilter: fileFilter,
 	limits: {
-		fileSize: 5 * 1024 * 1024, // 5MB limit
+		fileSize: 5 * 1024 * 1024,
 	},
 });
 
@@ -28,7 +25,6 @@ export const uploadLogo = upload.single("logo");
 export const uploadAvatar = upload.single("avatar");
 export const uploadMultiple = upload.array("images", 10);
 
-// Helper to create multer.fields middleware for named file fields
 export const uploadFields = (fields: multer.Field[]) => upload.fields(fields);
 
 export const handleUploadError = (err: any, req: any, res: any, next: any) => {

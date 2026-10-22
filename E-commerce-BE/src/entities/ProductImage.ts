@@ -9,18 +9,17 @@ export class ProductImage extends AbstractEntity {
 	imageUrl!: string;
 
 	@Column({ type: "varchar", length: 255, nullable: true })
-	altText?: string; // Alt text cho SEO
+	altText?: string;
 
 	@Column({ type: "boolean", default: false })
-	isPrimary!: boolean; // Hình ảnh chính
+	isPrimary!: boolean;
 
 	@Column({ type: "int", default: 0 })
-	sortOrder!: number; // Thứ tự hiển thị
+	sortOrder!: number;
 
 	@Column({ type: "varchar", length: 50, nullable: true })
-	imageType?: string; // "main", "detail", "color_variant"
+	imageType?: string;
 
-	// Relations
 	@ManyToOne(() => Product, (product) => product.images)
 	@JoinColumn({ name: "productId" })
 	product!: Product;

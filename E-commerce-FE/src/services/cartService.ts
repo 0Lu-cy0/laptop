@@ -5,7 +5,7 @@ export interface CartItem {
 	quantity: number;
 	price: string;
 	totalPrice: string;
-	selected?: boolean; // For checkout selection
+	selected?: boolean; 
 	product: {
 		id: string;
 		name: string;
@@ -63,7 +63,7 @@ class CartService {
 		await api.delete("/cart/clear");
 	}
 
-	// Checkout methods
+	
 	async checkout(shippingAddress: any, paymentMethod: string): Promise<any> {
 		const response = await api.post("/cart/checkout", {
 			shippingAddress,

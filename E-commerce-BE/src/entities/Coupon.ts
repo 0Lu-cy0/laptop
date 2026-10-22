@@ -3,8 +3,8 @@ import { Entity, Column } from "typeorm";
 import { AbstractEntity } from "./AbstractEntity";
 
 export enum CouponType {
-	PERCENTAGE = "PERCENTAGE", // Giảm %
-	FIXED_AMOUNT = "FIXED_AMOUNT", // Giảm số tiền cố định
+	PERCENTAGE = "PERCENTAGE",
+	FIXED_AMOUNT = "FIXED_AMOUNT",
 }
 
 export enum CouponStatus {
@@ -16,7 +16,7 @@ export enum CouponStatus {
 @Entity("coupons")
 export class Coupon extends AbstractEntity {
 	@Column({ type: "varchar", length: 50, unique: true })
-	code!: string; // SUMMER2024, NEW2024
+	code!: string;
 
 	@Column({ type: "varchar", length: 255 })
 	name!: string;
@@ -28,22 +28,22 @@ export class Coupon extends AbstractEntity {
 	type!: CouponType;
 
 	@Column({ type: "decimal", precision: 12, scale: 2 })
-	value!: number; // Giá trị giảm (% hoặc số tiền)
+	value!: number;
 
 	@Column({ type: "decimal", precision: 12, scale: 2, nullable: true })
-	minOrderAmount?: number; // Giá trị đơn hàng tối thiểu
+	minOrderAmount?: number;
 
 	@Column({ type: "decimal", precision: 12, scale: 2, nullable: true })
-	maxDiscountAmount?: number; // Số tiền giảm tối đa
+	maxDiscountAmount?: number;
 
 	@Column({ type: "int", nullable: true })
-	usageLimit?: number; // Số lần sử dụng tối đa
+	usageLimit?: number;
 
 	@Column({ type: "int", default: 0 })
-	usedCount!: number; // Số lần đã sử dụng
+	usedCount!: number;
 
 	@Column({ type: "int", nullable: true })
-	usageLimitPerUser?: number; // Giới hạn sử dụng mỗi user
+	usageLimitPerUser?: number;
 
 	@Column({ type: "timestamp" })
 	startDate!: Date;
@@ -55,14 +55,14 @@ export class Coupon extends AbstractEntity {
 	status!: CouponStatus;
 
 	@Column({ type: "boolean", default: false })
-	isFirstOrderOnly!: boolean; // Chỉ áp dụng cho đơn hàng đầu tiên
+	isFirstOrderOnly!: boolean;
 
 	@Column({ type: "json", nullable: true })
-	applicableCategories?: string[]; // Danh mục áp dụng
+	applicableCategories?: string[];
 
 	@Column({ type: "json", nullable: true })
-	applicableBrands?: string[]; // Thương hiệu áp dụng
+	applicableBrands?: string[];
 
 	@Column({ type: "json", nullable: true })
-	applicableProducts?: string[]; // Sản phẩm áp dụng
+	applicableProducts?: string[];
 }

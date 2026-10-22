@@ -7,7 +7,7 @@ export class CreateBannerReq {
 		if (data) {
 			this.title = data.title!;
 			this.sortOrder = data.sortOrder;
-			this.isActive = data.isActive ?? true; // Mặc định true
+			this.isActive = data.isActive ?? true;
 		}
 	}
 }

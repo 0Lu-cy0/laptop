@@ -34,7 +34,6 @@ export class BrandService {
 			);
 		}
 
-		// Pagination
 		const offset = (page - 1) * limit;
 		queryBuilder.skip(offset).take(limit);
 
@@ -47,7 +46,6 @@ export class BrandService {
 		return BrandListRes.fromEntities(brandsWithCount, total, page, limit);
 	}
 
-	// Lấy danh sách brands đơn giản cho dropdown (chỉ id và name)
 	async getSimpleBrands(isActive?: boolean): Promise<Array<{ id: string; name: string }>> {
 		const queryBuilder = this.brandRepository
 			.createQueryBuilder("brand")
@@ -104,14 +102,12 @@ export class BrandService {
 	}
 
 	async createBrand(createReq: CreateBrandReq): Promise<BrandRes> {
-		// Generate slug from name
 		const slug = UserUtils.removeVietnameseTones(createReq.name)
 			.toLowerCase()
 			.replace(/[^a-z0-9]/g, "-")
 			.replace(/-+/g, "-")
 			.replace(/^-|-$/g, "");
 
-		// Check if brand exists
 		const existing = await this.brandRepository
 			.createQueryBuilder("brand")
 			.where("brand.name = :name OR brand.slug = :slug", {
@@ -141,7 +137,6 @@ export class BrandService {
 		return BrandRes.fromEntity(brandWithCount);
 	}
 
-	// update brand
 	async updateBrand(id: string, updateReq: UpdateBrandReq): Promise<BrandRes> {
 		const brand = await this.brandRepository
 			.createQueryBuilder("brand")
@@ -153,7 +148,6 @@ export class BrandService {
 			throw new ApiException(ErrorCode.BRAND_NOT_FOUND, "Brand not found");
 		}
 
-		// Helper function để kiểm tra giá trị có thể update
 		const isValidValue = (value: any): boolean => {
 			return value !== undefined && value !== null && value !== "";
 		};
@@ -167,7 +161,6 @@ export class BrandService {
 				.replace(/^-|-$/g, "");
 		}
 
-		// Check conflicts - chỉ check khi có giá trị mới hợp lệ
 		if (isValidValue(updateReq.name) || newSlug !== brand.slug) {
 			const existing = await this.brandRepository
 				.createQueryBuilder("brand")
@@ -183,7 +176,6 @@ export class BrandService {
 			}
 		}
 
-		// Update fields - chỉ update khi có giá trị hợp lệ
 		if (isValidValue(updateReq.name)) {
 			brand.name = updateReq.name!;
 		}
@@ -220,7 +212,6 @@ export class BrandService {
 		return BrandRes.fromEntity(brandWithCount);
 	}
 
-	// xoá brand theo id
 	async deleteBrand(id: string): Promise<{ success: boolean; message: string }> {
 		const brand = await this.brandRepository.findOne({ where: { id } });
 		if (!brand) {

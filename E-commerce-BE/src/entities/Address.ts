@@ -6,36 +6,35 @@ import { User } from "./User";
 @Entity("addresses")
 export class Address extends AbstractEntity {
 	@Column({ type: "varchar", length: 100 })
-	recipientName!: string; // Tên người nhận
+	recipientName!: string;
 
 	@Column({ type: "varchar", length: 20 })
-	recipientPhone!: string; // Số điện thoại người nhận
+	recipientPhone!: string;
 
 	@Column({ type: "varchar", length: 255 })
-	streetAddress!: string; // Số nhà, tên đường
+	streetAddress!: string;
 
 	@Column({ type: "varchar", length: 100 })
-	ward!: string; // Phường/Xã
+	ward!: string;
 
 	@Column({ type: "varchar", length: 100 })
-	district!: string; // Quận/Huyện
+	district!: string;
 
 	@Column({ type: "varchar", length: 100 })
-	city!: string; // Tỉnh/Thành phố
+	city!: string;
 
 	@Column({ type: "varchar", length: 20, nullable: true })
-	postalCode?: string; // Mã bưu điện
+	postalCode?: string;
 
 	@Column({ type: "boolean", default: false })
-	isDefault!: boolean; // Địa chỉ mặc định
+	isDefault!: boolean;
 
 	@Column({ type: "enum", enum: ["HOME", "OFFICE", "OTHER"], default: "HOME" })
-	type!: string; // Loại địa chỉ
+	type!: string;
 
 	@Column({ type: "text", nullable: true })
-	notes?: string; // Ghi chú thêm
+	notes?: string;
 
-	// Relations
 	@ManyToOne(() => User, (user) => user.addresses)
 	@JoinColumn({ name: "userId" })
 	user!: User;

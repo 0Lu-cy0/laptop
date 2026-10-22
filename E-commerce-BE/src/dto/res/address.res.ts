@@ -51,7 +51,6 @@ export class AddressRes implements IAddressDto {
 		});
 	}
 
-	// Helper method to convert back to the expected API format
 	toApiFormat() {
 		return {
 			id: this.id,
@@ -88,7 +87,6 @@ export class AddressListRes {
 		});
 	}
 
-	// Helper method to convert to API format
 	toApiFormat() {
 		return {
 			addresses: this.addresses.map((addr) => addr.toApiFormat()),

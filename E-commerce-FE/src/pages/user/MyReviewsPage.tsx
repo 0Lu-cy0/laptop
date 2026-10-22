@@ -37,11 +37,11 @@ const MyReviewsPage: React.FC = () => {
 	const [myReviews, setMyReviews] = useState<Review[]>([]);
 	const [productsToReview, setProductsToReview] = useState<ProductToReview[]>([]);
 	const [loading, setLoading] = useState(true);
-	const [currentTab, setCurrentTab] = useState(0); // 0: My Reviews, 1: Products to Review
+	const [currentTab, setCurrentTab] = useState(0); 
 	const [page, setPage] = useState(1);
 	const [totalPages, setTotalPages] = useState(1);
 
-	// Edit dialog
+	
 	const [editDialogOpen, setEditDialogOpen] = useState(false);
 	const [editingReview, setEditingReview] = useState<Review | null>(null);
 	const [editData, setEditData] = useState({
@@ -52,7 +52,7 @@ const MyReviewsPage: React.FC = () => {
 		cons: [] as string[],
 	});
 
-	// Create review dialog
+	
 	const [createDialogOpen, setCreateDialogOpen] = useState(false);
 	const [selectedProduct, setSelectedProduct] = useState<ProductToReview | null>(null);
 	const [createData, setCreateData] = useState({
@@ -71,12 +71,12 @@ const MyReviewsPage: React.FC = () => {
 		setLoading(true);
 		try {
 			if (currentTab === 0) {
-				// Load my reviews
+				
 				const result = await reviewService.getMyReviews(page, 10);
 				setMyReviews(result.reviews);
 				setTotalPages(result.totalPages);
 			} else {
-				// Load products to review
+				
 				const products = await reviewService.getProductsToReview();
 				setProductsToReview(products);
 			}
@@ -182,7 +182,6 @@ const MyReviewsPage: React.FC = () => {
 				</Box>
 			) : (
 				<>
-					{/* Tab 0: My Reviews */}
 					{currentTab === 0 && (
 						<Box>
 							{myReviews.length === 0 ? (
@@ -193,7 +192,6 @@ const MyReviewsPage: React.FC = () => {
 										<Card key={review.id} variant="outlined" sx={{ borderRadius: 2, transition: "box-shadow var(--transition-normal)", "&:hover": { boxShadow: "var(--shadow-md)" } }}>
 											<CardContent>
 												<Grid container spacing={2}>
-													{/* Product Image */}
 													<Grid item xs={12} md={2}>
 														<Box
 															component="img"
@@ -211,7 +209,6 @@ const MyReviewsPage: React.FC = () => {
 														/>
 													</Grid>
 
-													{/* Review Content */}
 													<Grid item xs={12} md={10}>
 														<Box
 															sx={{
@@ -362,7 +359,6 @@ const MyReviewsPage: React.FC = () => {
 								</Stack>
 							)}
 
-							{/* Pagination */}
 							{totalPages > 1 && (
 								<Box sx={{ display: "flex", justifyContent: "center", mt: 3 }}>
 									<Button
@@ -387,7 +383,6 @@ const MyReviewsPage: React.FC = () => {
 						</Box>
 					)}
 
-					{/* Tab 1: Products to Review */}
 					{currentTab === 1 && (
 						<Box>
 							{productsToReview.length === 0 ? (
@@ -456,7 +451,6 @@ const MyReviewsPage: React.FC = () => {
 				</>
 			)}
 
-			{/* Edit Review Dialog */}
 			<Dialog open={editDialogOpen} onClose={() => setEditDialogOpen(false)} maxWidth="sm" fullWidth>
 				<DialogTitle>Chỉnh sửa đánh giá</DialogTitle>
 				<DialogContent>
@@ -518,7 +512,6 @@ const MyReviewsPage: React.FC = () => {
 				</DialogActions>
 			</Dialog>
 
-			{/* Create Review Dialog */}
 			<Dialog open={createDialogOpen} onClose={() => setCreateDialogOpen(false)} maxWidth="sm" fullWidth>
 				<DialogTitle>Viết đánh giá cho {selectedProduct?.productName}</DialogTitle>
 				<DialogContent>

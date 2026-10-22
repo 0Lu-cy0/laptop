@@ -67,25 +67,17 @@ const BuyNowForm: React.FC<BuyNowFormProps> = ({
 	});
 
 	const quantity = watch("quantity");
-	const shippingFee = 50000; // Fixed for BuyNow (sử dụng default address)
-	const taxRate = 0.1; // 10%
+	const shippingFee = 50000; 
+	const taxRate = 0.1; 
 
 	const subtotal = productPrice * quantity;
 	const taxAmount = Math.round(subtotal * taxRate);
 	const total = subtotal + shippingFee + taxAmount - couponDiscount;
 
-	// Load coupon suggestions
+	
 	useEffect(() => {
 		const loadCouponSuggestions = async () => {
 			try {
-				console.log("🎟️ Loading coupon suggestions for:", {
-					orderTotal: subtotal,
-					productId,
-					categoryId,
-					brandId,
-					quantity,
-					price: productPrice,
-				});
 				const suggestions = await couponService.getSuggestedCoupons({
 					orderTotal: subtotal,
 					items: [
@@ -98,8 +90,7 @@ const BuyNowForm: React.FC<BuyNowFormProps> = ({
 						},
 					],
 				});
-				console.log("✅ Coupon suggestions received:", suggestions);
-				setCouponSuggestions(suggestions.slice(0, 3)); // Top 3
+				setCouponSuggestions(suggestions.slice(0, 3)); 
 			} catch (error) {
 				console.error("❌ Failed to load coupon suggestions:", error);
 			}
@@ -110,7 +101,7 @@ const BuyNowForm: React.FC<BuyNowFormProps> = ({
 		}
 	}, [productId, quantity, subtotal, categoryId, brandId, productPrice]);
 
-	// Apply coupon
+	
 	const applyCoupon = (suggestion: CouponSuggestion) => {
 		if (!suggestion.canApply) {
 			toast.error(suggestion.reason || "Không thể áp dụng coupon này");
@@ -121,14 +112,14 @@ const BuyNowForm: React.FC<BuyNowFormProps> = ({
 		toast.success(`Đã áp dụng mã ${suggestion.coupon.code}`);
 	};
 
-	// Remove coupon
+	
 	const removeCoupon = () => {
 		setSelectedCoupon(null);
 		setCouponDiscount(0);
 		toast.success("Đã xóa mã giảm giá");
 	};
 
-	// Check payment status after MoMo redirect
+	
 	const checkPaymentStatus = async (orderNumber: string) => {
 		try {
 			const response = await fetch(`http://localhost:3052/api/payment/status/${orderNumber}`, {
@@ -137,13 +128,13 @@ const BuyNowForm: React.FC<BuyNowFormProps> = ({
 			const result = await response.json();
 
 			if (result.data.paymentStatus === "COMPLETED" && result.data.status === "CONFIRMED") {
-				// Thanh toán thành công - redirect đến success page
+				
 				window.location.href = `/order-success/${orderNumber}`;
 			} else if (result.data.paymentStatus === "FAILED") {
-				// Thanh toán thất bại
+				
 				window.location.href = `/order-failed/${orderNumber}`;
 			} else {
-				// Vẫn đang pending - tiếp tục check
+				
 				setTimeout(() => checkPaymentStatus(orderNumber), 2000);
 			}
 		} catch (error) {
@@ -160,27 +151,25 @@ const BuyNowForm: React.FC<BuyNowFormProps> = ({
 				quantity: data.quantity,
 				paymentMethod: data.paymentMethod,
 				notes: data.notes,
-				...(selectedCoupon && { couponCode: selectedCoupon }), // Use selected coupon
+				...(selectedCoupon && { couponCode: selectedCoupon }),
 			};
-			console.log("Sending order data:", orderData);
 			const result = await orderService.buyNow(orderData);
-			console.log("Order result:", result);
 
 			if (result.success) {
 				setOrderResult(result);
 
-				// Nếu là MOMO và có paymentUrl thì redirect
+				
 				if (data.paymentMethod === "MOMO" && result.data.paymentUrl) {
 					toast.success("Đang chuyển đến trang thanh toán MOMO...");
-					// Bắt đầu check payment status
+					
 					const orderNumber = result.data.order.orderNumber;
-					setTimeout(() => checkPaymentStatus(orderNumber), 3000); // Check sau 3s
-					// Delay một chút để người dùng thấy thông báo rồi redirect
+					setTimeout(() => checkPaymentStatus(orderNumber), 3000); 
+					
 					setTimeout(() => {
 						window.location.href = result.data.paymentUrl!;
 					}, 1000);
 				} else {
-					// COD hoặc không có paymentUrl
+					
 					toast.success(result.message);
 				}
 			} else {
@@ -257,7 +246,6 @@ const BuyNowForm: React.FC<BuyNowFormProps> = ({
 					Mua ngay
 				</Typography>
 
-				{/* Product Info */}
 				<Box sx={{ mb: 3, p: 2, bgcolor: "background.default", borderRadius: 1 }}>
 					<Grid container spacing={2} alignItems="center">
 						{productImage && (
@@ -279,7 +267,6 @@ const BuyNowForm: React.FC<BuyNowFormProps> = ({
 				</Box>
 
 				<Box component="form" onSubmit={handleSubmit(onSubmit)}>
-					{/* Quantity */}
 					<Grid container spacing={3}>
 						<Grid item xs={12} sm={6}>
 							<Controller
@@ -303,7 +290,6 @@ const BuyNowForm: React.FC<BuyNowFormProps> = ({
 							/>
 						</Grid>
 
-						{/* Payment Method */}
 						<Grid item xs={12}>
 							<Typography variant="subtitle1" gutterBottom>
 								Phương thức thanh toán
@@ -330,7 +316,6 @@ const BuyNowForm: React.FC<BuyNowFormProps> = ({
 							/>
 						</Grid>
 
-						{/* Coupon */}
 						<Grid item xs={12} sm={6}>
 							<Controller
 								name="couponCode"
@@ -346,7 +331,6 @@ const BuyNowForm: React.FC<BuyNowFormProps> = ({
 							/>
 						</Grid>
 
-						{/* Notes */}
 						<Grid item xs={12}>
 							<Controller
 								name="notes"
@@ -367,7 +351,6 @@ const BuyNowForm: React.FC<BuyNowFormProps> = ({
 
 					<Divider sx={{ my: 3 }} />
 
-					{/* Order Summary */}
 					<Box sx={{ mb: 3 }}>
 						<Typography variant="h6" gutterBottom>
 							Tóm tắt đơn hàng
@@ -412,8 +395,7 @@ const BuyNowForm: React.FC<BuyNowFormProps> = ({
 							</Typography>
 						</Box>
 
-						{/* Coupon Suggestions */}
-						{console.log("🎟️ Rendering BuyNow - Coupon suggestions count:", couponSuggestions.length)}
+						
 						{couponSuggestions.length > 0 && (
 							<Box sx={{ mt: 3 }}>
 								<Typography
@@ -486,7 +468,6 @@ const BuyNowForm: React.FC<BuyNowFormProps> = ({
 						)}
 					</Box>
 
-					{/* Submit Button */}
 					<Button
 						type="submit"
 						variant="contained"

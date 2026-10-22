@@ -28,7 +28,7 @@ const BuyNowPage: React.FC = () => {
 					return;
 				}
 
-				// Fetch product details using laptopService
+				
 				const laptop = await laptopService.getLaptopById(productId);
 				setProduct({
 					id: laptop.id,

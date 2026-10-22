@@ -8,7 +8,7 @@ import { tokens } from "../../theme/tokens";
 
 const { Title, Text } = Typography;
 
-/** Suy biến thể trong suốt từ một token màu hex — giữ tokens.ts là nguồn màu duy nhất. */
+
 const withAlpha = (hex: string, alpha: number): string => {
 	const h = hex.replace("#", "");
 	const r = parseInt(h.substring(0, 2), 16);
@@ -40,10 +40,7 @@ const BannerCarousel: React.FC = () => {
 	const shouldReduceMotion = useReducedMotion();
 	const duration = (seconds: number) => (shouldReduceMotion ? 0 : seconds);
 
-	// Debug logging
-	console.log("BannerCarousel - banners:", banners);
-	console.log("BannerCarousel - loading:", loading);
-	console.log("BannerCarousel - error:", error);
+	
 
 	if (loading) {
 		return (
@@ -162,7 +159,6 @@ const BannerCarousel: React.FC = () => {
 					</motion.a>
 				</motion.div>
 
-				{/* Decorative Elements */}
 				<motion.div
 					animate={
 						shouldReduceMotion ? undefined : { x: [0, 30, 0], y: [0, -20, 0] }
@@ -207,7 +203,7 @@ const BannerCarousel: React.FC = () => {
 		);
 	}
 
-	// Sort banners by sortOrder
+	
 	const sortedBanners = [...banners].sort((a, b) => a.sortOrder - b.sortOrder);
 
 	return (
@@ -229,7 +225,6 @@ const BannerCarousel: React.FC = () => {
 								overflow: "hidden",
 							}}
 						>
-							{/* Background Image */}
 							<div
 								className="banner-bg-image"
 								style={{
@@ -244,7 +239,6 @@ const BannerCarousel: React.FC = () => {
 								}}
 							/>
 
-							{/* Gradient Overlay */}
 							<BannerOverlay>
 								<motion.div
 									initial={{ opacity: 0, y: 50 }}
@@ -312,7 +306,6 @@ const BannerCarousel: React.FC = () => {
 								</motion.div>
 							</BannerOverlay>
 
-							{/* Decorative gradient bottom */}
 							<div
 								style={{
 									position: "absolute",

@@ -19,20 +19,16 @@ export class CouponService {
 		this.orderRepo = AppDataSource.getRepository(Order);
 	}
 
-	// Helper method to validate non-null/non-empty values
 	private isValidValue(value: any): boolean {
 		return value !== null && value !== undefined && value !== "";
 	}
 
-	// Create a new coupon
 	async createCoupon(req: CreateCouponReq): Promise<CouponRes> {
-		// Check if coupon code already exists
 		const existingCoupon = await this.couponRepo.findOne({ where: { code: req.code } });
 		if (existingCoupon) {
 			throw new ApiException(ErrorCode.COUPON_CODE_ALREADY_EXISTS);
 		}
 
-		// Validate dates
 		const startDate = new Date(req.startDate);
 		const endDate = new Date(req.endDate);
 
@@ -62,33 +58,27 @@ export class CouponService {
 		return CouponRes.fromEntity(savedCoupon);
 	}
 
-	// Get all coupons with pagination and filtering
 	async getAllCoupons(query: CouponQueryReq): Promise<{ coupons: Coupon[]; totalCount: number }> {
 		const queryBuilder = this.couponRepo.createQueryBuilder("coupon");
 
-		// Apply search filter
 		if (this.isValidValue(query.search)) {
 			queryBuilder.andWhere("(coupon.code LIKE :search OR coupon.name LIKE :search)", {
 				search: `%${query.search}%`,
 			});
 		}
 
-		// Apply type filter
 		if (this.isValidValue(query.type)) {
 			queryBuilder.andWhere("coupon.type = :type", { type: query.type });
 		}
 
-		// Apply status filter
 		if (this.isValidValue(query.status)) {
 			queryBuilder.andWhere("coupon.status = :status", { status: query.status });
 		}
 
-		// Apply sorting
 		const sortBy = query.sortBy || "createdAt";
 		const sortOrder = query.sortOrder || "DESC";
 		queryBuilder.orderBy(`coupon.${sortBy}`, sortOrder);
 
-		// Apply pagination
 		const skip = (query.page! - 1) * query.limit!;
 		queryBuilder.skip(skip).take(query.limit);
 
@@ -96,7 +86,6 @@ export class CouponService {
 		return { coupons, totalCount };
 	}
 
-	// Get coupon by ID
 	async getCouponById(id: string): Promise<CouponRes> {
 		const coupon = await this.couponRepo.findOne({ where: { id } });
 		if (!coupon) {
@@ -105,14 +94,12 @@ export class CouponService {
 		return CouponRes.fromEntity(coupon);
 	}
 
-	// Update coupon
 	async updateCoupon(id: string, req: UpdateCouponReq): Promise<CouponRes> {
 		const coupon = await this.couponRepo.findOne({ where: { id } });
 		if (!coupon) {
 			throw new ApiException(ErrorCode.COUPON_NOT_FOUND);
 		}
 
-		// Check if new code conflicts with existing coupon
 		if (this.isValidValue(req.code) && req.code !== coupon.code) {
 			const existingCoupon = await this.couponRepo.findOne({ where: { code: req.code } });
 			if (existingCoupon) {
@@ -121,7 +108,6 @@ export class CouponService {
 			coupon.code = req.code!.toUpperCase();
 		}
 
-		// Update other fields only if they have valid values
 		if (this.isValidValue(req.name)) coupon.name = req.name!;
 		if (req.description !== undefined) coupon.description = req.description;
 		if (this.isValidValue(req.type)) coupon.type = req.type!;
@@ -134,7 +120,6 @@ export class CouponService {
 		if (req.applicableBrands !== undefined) coupon.applicableBrands = req.applicableBrands;
 		if (req.applicableProducts !== undefined) coupon.applicableProducts = req.applicableProducts;
 
-		// Update dates if provided
 		if (this.isValidValue(req.startDate)) {
 			coupon.startDate = new Date(req.startDate!);
 		}
@@ -142,7 +127,6 @@ export class CouponService {
 			coupon.endDate = new Date(req.endDate!);
 		}
 
-		// Validate date range
 		if (coupon.endDate <= coupon.startDate) {
 			throw new ApiException(ErrorCode.INVALID_DATE_RANGE);
 		}
@@ -151,14 +135,12 @@ export class CouponService {
 		return CouponRes.fromEntity(updatedCoupon);
 	}
 
-	// Delete coupon
 	async deleteCoupon(id: string): Promise<void> {
 		const coupon = await this.couponRepo.findOne({ where: { id } });
 		if (!coupon) {
 			throw new ApiException(ErrorCode.COUPON_NOT_FOUND);
 		}
 
-		// Check if coupon has been used
 		const usageCount = await this.usageRepo.count({ where: { couponId: id } });
 		if (usageCount > 0) {
 			throw new ApiException(ErrorCode.COUPON_CANNOT_DELETE_USED);
@@ -170,56 +152,36 @@ export class CouponService {
 	async validateCoupon(code: string, userId: string | undefined, orderAmount: number, items: Array<any> = []) {
 		const coupon = await this.couponRepo.findOne({ where: { code } });
 		if (!coupon) {
-			console.log(`❌ Coupon ${code} not found`);
 			return { valid: false, reason: "NOT_FOUND" };
 		}
 
-		console.log(`🎟️ Validating coupon ${code}:`, {
-			status: coupon.status,
-			orderAmount,
-			minOrderAmount: coupon.minOrderAmount,
-			isFirstOrderOnly: coupon.isFirstOrderOnly,
-			applicableCategories: coupon.applicableCategories,
-			applicableBrands: coupon.applicableBrands,
-			applicableProducts: coupon.applicableProducts,
-		});
 
 		if (coupon.status !== "ACTIVE") {
-			console.log(`❌ Coupon ${code} is ${coupon.status}`);
 			return { valid: false, reason: "INACTIVE" };
 		}
 
 		const now = new Date();
 		if (now < coupon.startDate || now > coupon.endDate) {
-			console.log(
-				`❌ Coupon ${code} expired. Now: ${now}, Start: ${coupon.startDate}, End: ${coupon.endDate}`,
-			);
 			return { valid: false, reason: "EXPIRED" };
 		}
 
 		if (coupon.minOrderAmount && orderAmount < Number(coupon.minOrderAmount)) {
-			console.log(`❌ Coupon ${code} requires min order ${coupon.minOrderAmount}, got ${orderAmount}`);
 			return { valid: false, reason: "MIN_ORDER" };
 		}
 
-		// usage limit global
 		if (coupon.usageLimit && coupon.usedCount >= coupon.usageLimit)
 			return { valid: false, reason: "USAGE_LIMIT_EXCEEDED" };
 
-		// user-specific usage
 		if (userId && coupon.usageLimitPerUser) {
 			const count = await this.usageRepo.count({ where: { couponId: coupon.id, userId } });
 			if (count >= coupon.usageLimitPerUser) return { valid: false, reason: "USER_USAGE_LIMIT_EXCEEDED" };
 		}
 
-		// first order only check
 		if (coupon.isFirstOrderOnly && userId) {
 			const userOrderCount = await this.orderRepo.count({ where: { userId } });
 			if (userOrderCount > 0) return { valid: false, reason: "NOT_FIRST_ORDER" };
 		}
 
-		// applicable scope checks (categories/brands/products) if provided
-		// Only check if the arrays exist AND are not empty
 		const hasProductScope =
 			coupon.applicableProducts &&
 			Array.isArray(coupon.applicableProducts) &&
@@ -240,14 +202,11 @@ export class CouponService {
 			}
 
 			if (!applicable) {
-				console.log(`❌ Coupon ${code} scope mismatch. Items:`, items);
 				return { valid: false, reason: "SCOPE_MISMATCH" };
 			}
 		}
 
-		console.log(`✅ Coupon ${code} is valid!`);
 
-		// compute discount
 		let discount = 0;
 		if (coupon.type === CouponType.PERCENTAGE) {
 			discount = Math.min(
@@ -261,11 +220,9 @@ export class CouponService {
 		return { valid: true, discount, coupon };
 	}
 
-	// Get available coupons for users (public, active only)
 	async getAvailableCoupons(): Promise<Coupon[]> {
 		const now = new Date();
 
-		console.log("📋 Getting available coupons. Current time:", now);
 
 		const coupons = await this.couponRepo
 			.createQueryBuilder("coupon")
@@ -276,10 +233,6 @@ export class CouponService {
 			.orderBy("coupon.value", "DESC")
 			.getMany();
 
-		console.log(
-			`✅ Found ${coupons.length} available coupons:`,
-			coupons.map((c) => c.code),
-		);
 
 		return coupons;
 	}
@@ -291,16 +244,13 @@ export class CouponService {
 		const order = await this.orderRepo.findOne({ where: { orderNumber } });
 		if (!order) throw new ApiException(ErrorCode.ORDER_NOT_FOUND, "Order not found");
 
-		// validate
 		const validation = await this.validateCoupon(code, userId, Number(order.subtotalAmount), order.items || []);
 		if (!validation.valid)
 			throw new ApiException(ErrorCode.PAYMENT_ERROR, `Coupon invalid: ${validation.reason}`);
 
-		// create usage
 		const usage = this.usageRepo.create({ couponId: coupon.id, userId, orderId: order.id, usedAt: new Date() });
 		await this.usageRepo.save(usage);
 
-		// attach coupon to order
 		order.couponId = coupon.id;
 		order.discountAmount = validation.discount;
 		order.totalAmount =
@@ -310,7 +260,6 @@ export class CouponService {
 			Number(order.discountAmount || 0);
 		await this.orderRepo.save(order);
 
-		// increment usedCount
 		coupon.usedCount = (coupon.usedCount || 0) + 1;
 		await this.couponRepo.save(coupon);
 
@@ -324,10 +273,8 @@ export class CouponService {
 		if (!order.couponId) throw new ApiException(ErrorCode.BAD_REQUEST, "No coupon applied");
 
 		const couponId = order.couponId;
-		// remove usage
 		await this.usageRepo.delete({ orderId: order.id });
 
-		// decrement coupon usedCount
 		const coupon = await this.couponRepo.findOne({ where: { id: couponId } });
 		if (coupon && coupon.usedCount > 0) {
 			coupon.usedCount = coupon.usedCount - 1;
@@ -343,12 +290,10 @@ export class CouponService {
 		return order;
 	}
 
-	// Apply coupon usage after successful payment (different from existing applyCoupon)
 	async applyCouponUsage(couponId: string, userId: string, orderId: string): Promise<void> {
 		const coupon = await this.couponRepo.findOne({ where: { id: couponId } });
 		if (!coupon) return;
 
-		// Create usage record
 		const usage = this.usageRepo.create({
 			couponId: couponId,
 			userId: userId,
@@ -357,17 +302,14 @@ export class CouponService {
 		});
 		await this.usageRepo.save(usage);
 
-		// Increment usedCount
 		coupon.usedCount = (coupon.usedCount || 0) + 1;
 		await this.couponRepo.save(coupon);
 	}
 
-	// Reserve coupon when order is created (prevent other users from using it)
 	async reserveCouponUsage(couponCode: string, userId: string): Promise<void> {
 		const coupon = await this.couponRepo.findOne({ where: { code: couponCode.toUpperCase() } });
 		if (!coupon) return;
 
-		// Check if coupon is still available (within usage limit)
 		const currentUsage = await this.usageRepo.count({ where: { couponId: coupon.id } });
 		const reservedUsage = (coupon.usedCount || 0) + 1;
 
@@ -375,30 +317,20 @@ export class CouponService {
 			throw new ApiException(ErrorCode.COUPON_USAGE_LIMIT_EXCEEDED);
 		}
 
-		// Temporarily increment usedCount to reserve the coupon
-		// This will be finalized when payment is successful or rolled back if cancelled
 		coupon.usedCount = reservedUsage;
 		await this.couponRepo.save(coupon);
 
-		console.log(`🎯 Coupon ${couponCode} reserved for user ${userId}, reserved count: ${reservedUsage}`);
 	}
 
-	// Release reserved coupon if order is cancelled or payment fails
 	async releaseReservedCoupon(couponId: string): Promise<void> {
 		const coupon = await this.couponRepo.findOne({ where: { id: couponId } });
 		if (!coupon) return;
 
-		// Decrement usedCount to release the reservation
 		coupon.usedCount = Math.max(0, (coupon.usedCount || 0) - 1);
 		await this.couponRepo.save(coupon);
 
-		console.log(`🎯 Coupon reservation released for coupon ID: ${couponId}`);
 	}
 
-	/**
-	 * Gợi ý coupon phù hợp với đơn hàng
-	 * Trả về các coupon có thể áp dụng, sắp xếp theo discount giảm dần
-	 */
 	async getSuggestedCoupons(
 		userId: string,
 		orderTotal: number,
@@ -418,10 +350,8 @@ export class CouponService {
 			reason?: string;
 		}>
 	> {
-		// Lấy tất cả coupon khả dụng
 		const availableCoupons = await this.getAvailableCoupons();
 
-		// Validate từng coupon và tính discount
 		const suggestions = await Promise.all(
 			availableCoupons.map(async (coupon) => {
 				const validation = await this.validateCoupon(coupon.code, userId, orderTotal, items);
@@ -436,7 +366,6 @@ export class CouponService {
 			}),
 		);
 
-		// Sắp xếp: coupon áp dụng được lên đầu, theo discount giảm dần
 		return suggestions.sort((a, b) => {
 			if (a.canApply && !b.canApply) return -1;
 			if (!a.canApply && b.canApply) return 1;

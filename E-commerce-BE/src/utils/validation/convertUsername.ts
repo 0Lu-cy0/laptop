@@ -18,10 +18,10 @@ export class UserUtils {
 		return str;
 	}
 	public static generateBaseUsername(firstName: string): string {
-		const randomNumber = Math.random(); // Generate random number for uniqueness
+		const randomNumber = Math.random();
 		const baseUsername = this.removeVietnameseTones(firstName).toLowerCase();
-		const sanitizedBase = baseUsername.replace(/\s+/g, "_"); // Replace spaces with underscores
-		const numericSuffix = randomNumber.toString().slice(2, 9); // Extract digits from randomNumber
-		return `${sanitizedBase}${numericSuffix}`; // Append suffix to base username
+		const sanitizedBase = baseUsername.replace(/\s+/g, "_");
+		const numericSuffix = randomNumber.toString().slice(2, 9);
+		return `${sanitizedBase}${numericSuffix}`;
 	}
 }

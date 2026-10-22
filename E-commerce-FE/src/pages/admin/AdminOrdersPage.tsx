@@ -88,9 +88,7 @@ const AdminOrdersPage: React.FC = () => {
 				params.status = filters.status;
 			}
 
-			console.log("Fetching orders with params:", params);
 			const response = await orderService.getAllOrders(params);
-			console.log("Orders response:", response);
 
 			setOrders(response.orders || []);
 			setPagination((prev) => ({
@@ -245,9 +243,9 @@ const AdminOrdersPage: React.FC = () => {
 		return statusLabels[normalizedStatus] || status;
 	};
 
-	// Icon di kem nhan trang thai: trang thai khong bao gio chi truyen bang mau
-	// (quy tac du an: nhan trung tinh + chu/icon). Mau lay tu 4 token trang thai
-	// success/warning/error/info cua theme (tokens.ts) qua Chip color.
+	
+	
+	
 	const getStatusIcon = (status: string) => {
 		const normalizedStatus = status.toLowerCase();
 		switch (normalizedStatus) {
@@ -330,7 +328,6 @@ const AdminOrdersPage: React.FC = () => {
 	return (
 		<AdminLayout>
 			<Box sx={{ p: 3 }}>
-				{/* Header */}
 				<Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3 }}>
 					<Typography
 						variant="h4"
@@ -350,7 +347,6 @@ const AdminOrdersPage: React.FC = () => {
 					</Button>
 				</Box>
 
-				{/* Success/Error Messages */}
 				{success && (
 					<Alert severity="success" sx={{ mb: 2 }} onClose={() => setSuccess(null)}>
 						{success}
@@ -362,7 +358,6 @@ const AdminOrdersPage: React.FC = () => {
 					</Alert>
 				)}
 
-				{/* Filters */}
 				<Card elevation={1} sx={{ mb: 3 }}>
 					<CardContent>
 						<Grid container spacing={2} alignItems="center">
@@ -403,7 +398,6 @@ const AdminOrdersPage: React.FC = () => {
 					</CardContent>
 				</Card>
 
-				{/* Orders Table */}
 				<Card elevation={3}>
 					<CardContent sx={{ p: 0 }}>
 						<TableContainer component={Paper}>
@@ -676,7 +670,6 @@ const AdminOrdersPage: React.FC = () => {
 							</Table>
 						</TableContainer>
 
-						{/* Pagination */}
 						{pagination.pages > 1 && (
 							<Box sx={{ display: "flex", justifyContent: "center", p: 2 }}>
 								<Pagination
@@ -691,7 +684,6 @@ const AdminOrdersPage: React.FC = () => {
 					</CardContent>
 				</Card>
 
-				{/* Update Status Dialog */}
 				<Dialog open={statusDialogOpen} onClose={() => setStatusDialogOpen(false)} maxWidth="sm" fullWidth>
 					<DialogTitle>
 						Cập nhật trạng thái đơn hàng #{selectedOrder?.orderNumber || selectedOrder?.id}
@@ -727,7 +719,6 @@ const AdminOrdersPage: React.FC = () => {
 					</DialogActions>
 				</Dialog>
 
-				{/* Update Payment Status Dialog */}
 				<Dialog
 					open={paymentStatusDialogOpen}
 					onClose={() => setPaymentStatusDialogOpen(false)}
@@ -771,7 +762,6 @@ const AdminOrdersPage: React.FC = () => {
 					</DialogActions>
 				</Dialog>
 
-				{/* Cancel Order Dialog */}
 				<Dialog open={cancelDialogOpen} onClose={handleCloseCancelDialog} maxWidth="sm" fullWidth>
 					<DialogTitle>Hủy đơn hàng #{selectedOrder?.orderNumber || selectedOrder?.id}</DialogTitle>
 					<DialogContent>

@@ -36,7 +36,7 @@ import { userService } from "../../services/userService";
 import { orderService } from "../../services/orderService";
 import { bannerService } from "../../services/bannerService";
 
-// Interfaces for type safety
+
 interface DashboardStats {
 	totalRevenue: number;
 	totalOrders: number;
@@ -52,7 +52,7 @@ interface OrderItem {
 	status: string;
 }
 
-// Raw order from API might have different structure
+
 interface RawOrderItem {
 	id?: string;
 	_id?: string;
@@ -75,13 +75,13 @@ interface StatsCardProps {
 }
 
 const StatsCard: React.FC<StatsCardProps> = ({ title, value, icon, change, changeType, color = "primary" }) => {
-	// Ánh xạ màu thẻ thống kê → token (SPEC hợp nhất giao diện, mục 3.3):
-	// primary giữ gradient thương hiệu chính thức tokens.gradients.primary
-	// (đúng hai stop của gradient cũ); bốn gradient trang trí cũ không
-	// thuộc thang token và lệch ngữ nghĩa (success lại là cyan, warning là
-	// hồng/vàng) nên ánh xạ về nền đặc semantic main tương ứng — chữ trắng
-	// trên mọi main đều đạt AA ≥ 4.83:1; chiều tăng/giảm phân biệt bằng icon
-	// TrendingUp/TrendingDown + dấu +/− trong chuỗi change, không chỉ bằng màu.
+	
+	
+	
+	
+	
+	
+	
 	const backgrounds = {
 		primary: tokens.gradients.primary,
 		success: tokens.colors.success.main,
@@ -196,28 +196,22 @@ const AdminDashboard: React.FC = () => {
 		try {
 			setLoading(true);
 
-			// Fetch products with proper pagination
+			
 			const productsResponse = await laptopService.getAllLaptops({
 				page: 1,
 				limit: 12,
 			});
-			console.log("Products response:", productsResponse);
-			console.log("Products count:", productsResponse.pagination?.total);
-			console.log("Products array length:", productsResponse.products?.length);
 
-			// Fetch users
+			
 			const usersResponse = await userService.getAllUsers({ limit: 1000 });
-			console.log("Users response:", usersResponse);
 
-			// Fetch banners
+			
 			const bannersResponse = await bannerService.getAllBanners();
-			console.log("Banners response:", bannersResponse);
 			setBanners(bannersResponse.data?.items || []);
 
-			// Fetch orders (if available)
+			
 			try {
 				const ordersResponse = await orderService.getAllOrders({ limit: 1000 });
-				console.log("Orders response:", ordersResponse);
 
 				const newStats = {
 					totalProducts: productsResponse.pagination?.total || productsResponse.products?.length || 0,
@@ -229,12 +223,11 @@ const AdminDashboard: React.FC = () => {
 					totalBanners: bannersResponse.data?.items?.length || 0,
 				};
 
-				console.log("Setting stats:", newStats);
 				setStats(newStats);
 
-				// Set recent orders with proper filtering and mapping
+				
 				const processedOrders: OrderItem[] = (ordersResponse.orders || [])
-					.filter((order: RawOrderItem) => order && (order.id || order._id)) // Filter valid orders
+					.filter((order: RawOrderItem) => order && (order.id || order._id)) 
 					.slice(0, 5)
 					.map(
 						(order: RawOrderItem): OrderItem => ({
@@ -247,20 +240,18 @@ const AdminDashboard: React.FC = () => {
 
 				setRecentOrders(processedOrders);
 			} catch (orderError) {
-				console.log("Orders not available, using mock data");
-				// Fallback for orders if not available
+				
 				setStats({
 					totalProducts: productsResponse.pagination?.total || productsResponse.products?.length || 0,
 					totalCustomers: (usersResponse as any).total || 0,
-					totalOrders: 1234, // Mock data
-					totalRevenue: 1250000000, // Mock data
+					totalOrders: 1234, 
+					totalRevenue: 1250000000, 
 					totalBanners: bannersResponse.data?.items?.length || 0,
 				});
 			}
 		} catch (error) {
 			console.error("Error fetching dashboard data:", error);
-			console.log("Using fallback mock data due to error");
-			// Fallback to mock data on error
+			
 			setStats({
 				totalRevenue: 1250000000,
 				totalOrders: 1234,
@@ -269,16 +260,15 @@ const AdminDashboard: React.FC = () => {
 				totalBanners: 0,
 			});
 		} finally {
-			console.log("Setting loading to false");
 			setLoading(false);
 		}
-	}, []); // Remove banners from dependency array
+	}, []); 
 
 	useEffect(() => {
 		fetchDashboardData();
 	}, [fetchDashboardData]);
 
-	// Mock data for recent orders if not available from API
+	
 	const mockRecentOrders: OrderItem[] = [
 		{ id: "1", customer: "Nguyễn Văn A", total: 25000000, status: "pending" },
 		{ id: "2", customer: "Trần Thị B", total: 18000000, status: "confirmed" },
@@ -310,9 +300,9 @@ const AdminDashboard: React.FC = () => {
 
 	const displayRecentOrders = (
 		recentOrders && recentOrders.length > 0
-			? recentOrders.filter((order) => order && order.id) // Filter out null/undefined orders
+			? recentOrders.filter((order) => order && order.id) 
 			: mockRecentOrders
-	).slice(0, 5); // Limit to 5 items
+	).slice(0, 5); 
 
 	if (loading) {
 		return (
@@ -326,7 +316,6 @@ const AdminDashboard: React.FC = () => {
 
 	return (
 		<AdminLayout>
-			{/* Header Section */}
 			<Box sx={{ mb: 4 }}>
 				<Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 2 }}>
 					<Typography
@@ -364,7 +353,6 @@ const AdminDashboard: React.FC = () => {
 			</Box>
 
 			<Grid container spacing={3}>
-				{/* Stats Cards */}
 				<Grid item xs={12} sm={6} lg={2.4}>
 					<StatsCard
 						title="Tổng doanh thu"
@@ -420,7 +408,6 @@ const AdminDashboard: React.FC = () => {
 					/>
 				</Grid>
 
-				{/* Recent Orders */}
 				<Grid item xs={12} lg={6}>
 					<Card
 						elevation={4}
@@ -528,7 +515,6 @@ const AdminDashboard: React.FC = () => {
 					</Card>
 				</Grid>
 
-				{/* Banner Management */}
 				<Grid item xs={12} lg={3}>
 					<Card
 						elevation={4}
@@ -569,7 +555,6 @@ const AdminDashboard: React.FC = () => {
 					</Card>
 				</Grid>
 
-				{/* Quick Stats */}
 				<Grid item xs={12} lg={3}>
 					<Card
 						elevation={4}

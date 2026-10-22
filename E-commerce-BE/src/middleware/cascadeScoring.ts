@@ -1,13 +1,3 @@
-// src/middleware/cascadeScoring.ts
-// Middleware cham diem cascade (S8, SPEC Tich hop YC4 v4).
-// Hook tren su kien res "finish" NGAY SAU requestLogger (mount sau requestLogger
-// trong app.ts): dung event qua logRecord.buildLogRecord, POST sang sidecar
-// Python /v1/event, ghi moi lan cham vao logs/nckh_decisions.jsonl, gan co Redis
-// khi BLOCK. Response cua user da gui truoc — S8 khong bao gio chan response.
-//
-// D3 (fail-open): sidecar chet/timeout/loi, Redis loi -> chi ghi log, request cua
-// user khong bi anh huong. Khong bao gio suy dien quyet dinh khi mo hinh loi.
-// Khong rule tay cho detection: quyet dinh den tu sidecar duy nhat.
 import { Request, Response, NextFunction } from "express";
 import fs from "fs";
 import path from "path";
@@ -15,20 +5,18 @@ import { buildLogRecord } from "../nckh/logRecord";
 import { setStepupFlag } from "./stepupGate";
 
 const SIDECAR_URL = (process.env.NCKH_SIDECAR_URL || "http://127.0.0.1:8123").replace(/\/+$/, "");
-const SIDECAR_TIMEOUT_MS = 2000; // §1.3: sidecar phai tra loi trong 2000ms
-const RETRY_DELAY_MS = 100; // S2 duong (4): thu lai 1 lan sau 100ms
+const SIDECAR_TIMEOUT_MS = 2000;
+const RETRY_DELAY_MS = 100;
 const DECISIONS_FILE = path.resolve(
 	process.cwd(),
 	process.env.NCKH_DECISION_FILE || "logs/nckh_decisions.jsonl",
 );
 
-// Sidecar chet -> log "cascade_sidecar_down" toi da 1 lan / 60s (chong ngap log, §1.5).
 let lastDownLogAt = 0;
 
 try {
 	fs.mkdirSync(path.dirname(DECISIONS_FILE), { recursive: true });
 } catch {
-	/* bo qua */
 }
 
 interface SidecarDecision {
@@ -47,10 +35,8 @@ interface SidecarDecision {
 function writeDecisionLine(obj: Record<string, unknown>): void {
 	try {
 		fs.appendFile(DECISIONS_FILE, JSON.stringify(obj) + "\n", () => {
-			/* loi ghi bi nuot */
 		});
 	} catch {
-		/* khong bao gio lam hong request that */
 	}
 }
 
@@ -91,7 +77,6 @@ async function postEvent(event: Record<string, unknown>): Promise<SidecarDecisio
 async function handleFinished(req: Request, res: Response): Promise<void> {
 	const t0 = Date.now();
 	try {
-		// Dung event tu cung ham thuan voi logger (chong FV-3).
 		const event = await buildLogRecord(req, res);
 
 		let sd: SidecarDecision | null = null;
@@ -119,7 +104,6 @@ async function handleFinished(req: Request, res: Response): Promise<void> {
 			status: event.status,
 		};
 
-		// Duong that bai: sidecar khong tra loi -> quyet dinh ERROR, chi ghi log.
 		if (!sd) {
 			writeDecisionLine({
 				...base,
@@ -132,7 +116,6 @@ async function handleFinished(req: Request, res: Response): Promise<void> {
 			return;
 		}
 
-		// Sidecar tra ve nhung khong cham (chua du dieu kien S3).
 		if (!sd.scored) {
 			writeDecisionLine({
 				...base,
@@ -161,11 +144,9 @@ async function handleFinished(req: Request, res: Response): Promise<void> {
 			latency_ms: Date.now() - t0,
 		};
 
-		// BLOCK -> gan co step-up (S8). WARN/SAFE/ERROR -> chi ghi log.
 		if (decision === "BLOCK") {
 			const userId = event.user_id ? String(event.user_id) : null;
 			if (!userId) {
-				// S8 duong (2): khong the xay ra (S3 yeu cau auth), phong thu.
 				line.flag_error = "flag_skipped_no_user";
 			} else {
 				try {
@@ -183,9 +164,7 @@ async function handleFinished(req: Request, res: Response): Promise<void> {
 						model_version: String(sd.model_version ?? ""),
 					});
 					line.flag_set = true;
-					console.log(`[nckh] BLOCK -> setStepupFlag userId=${userId} session=${sd.session_id}`);
 				} catch (err) {
-					// S8 duong (3)/(6): Redis loi -> quyet dinh da ghi JSONL, admin doi soat tay.
 					const timeout = (err as Error)?.message === "redis_timeout";
 					line.flag_error = timeout ? "flag_write_timeout" : "flag_write_failed";
 					console.error(
@@ -197,12 +176,10 @@ async function handleFinished(req: Request, res: Response): Promise<void> {
 
 		writeDecisionLine(line);
 	} catch {
-		/* moi loi trong cham diem deu bi nuot — request cua user khong anh huong */
 	}
 }
 
 export const cascadeScoring = (req: Request, res: Response, next: NextFunction) => {
-	// Chay sau response (tren "finish"): overhead tren duong request nong ~0 (FV-2).
 	res.on("finish", () => {
 		void handleFinished(req, res);
 	});

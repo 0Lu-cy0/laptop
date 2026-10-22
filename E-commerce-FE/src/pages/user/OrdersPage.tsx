@@ -84,8 +84,8 @@ const OrdersPage: React.FC = () => {
 	};
 
 	const getStatusConfig = (status: string) => {
-		// Badge trạng thái: màu token semantic + icon + nhãn chữ (không bao giờ
-		// truyền nghĩa chỉ bằng màu). textColor = bậc main (đạt AA trên nền tint bg).
+		
+		
 		const statusConfig = {
 			PENDING: {
 				label: "Chờ xác nhận",
@@ -166,7 +166,7 @@ const OrdersPage: React.FC = () => {
 			await orderService.cancelOrder(cancelDialog.orderId, cancelReason || "Khách hàng hủy đơn");
 			toast.success("Hủy đơn hàng thành công!");
 			handleCloseCancelDialog();
-			refetch(); // Refresh orders list
+			refetch(); 
 		} catch (error: any) {
 			toast.error(error.response?.data?.message || "Không thể hủy đơn hàng");
 		} finally {
@@ -177,7 +177,6 @@ const OrdersPage: React.FC = () => {
 	return (
 		<Layout>
 			<Container maxWidth="lg" sx={{ py: 4 }}>
-				{/* Header */}
 				<Paper
 					elevation={0}
 					sx={{
@@ -282,7 +281,6 @@ const OrdersPage: React.FC = () => {
 										}}
 									>
 										<CardContent sx={{ p: 0 }}>
-											{/* Order Header */}
 											<Box
 												sx={{
 													background: statusConfig.bgColor,
@@ -366,10 +364,8 @@ const OrdersPage: React.FC = () => {
 												</Box>
 											</Box>
 
-											{/* Order Summary - Always Visible */}
 											<Box sx={{ p: 3 }}>
 												<Grid container spacing={2}>
-													{/* Products Summary */}
 													<Grid item xs={12} md={6}>
 														<Box
 															sx={{
@@ -417,7 +413,6 @@ const OrdersPage: React.FC = () => {
 														</Box>
 													</Grid>
 
-													{/* Total Amount */}
 													<Grid item xs={12} md={6}>
 														<Box
 															sx={{
@@ -450,12 +445,10 @@ const OrdersPage: React.FC = () => {
 												</Grid>
 											</Box>
 
-											{/* Expandable Details */}
 											<Collapse in={isExpanded}>
 												<Divider />
 												<Box sx={{ p: 3, bgcolor: tokens.colors.background.default }}>
 													<Grid container spacing={3}>
-														{/* Shipping Info */}
 														<Grid item xs={12} md={6}>
 															<Paper
 																elevation={0}
@@ -562,7 +555,6 @@ const OrdersPage: React.FC = () => {
 															</Paper>
 														</Grid>
 
-														{/* Payment Info */}
 														<Grid item xs={12} md={6}>
 															<Paper
 																elevation={0}
@@ -708,7 +700,6 @@ const OrdersPage: React.FC = () => {
 															</Paper>
 														</Grid>
 
-														{/* Order Items */}
 														<Grid item xs={12}>
 															<Paper
 																elevation={0}
@@ -867,7 +858,6 @@ const OrdersPage: React.FC = () => {
 															</Paper>
 														</Grid>
 
-														{/* Order Timeline */}
 														<Grid item xs={12}>
 															<Paper
 																elevation={0}
@@ -889,7 +879,6 @@ const OrdersPage: React.FC = () => {
 																		pl: 3,
 																	}}
 																>
-																	{/* Timeline Line */}
 																	<Box
 																		sx={{
 																			position: "absolute",
@@ -901,7 +890,6 @@ const OrdersPage: React.FC = () => {
 																		}}
 																	/>
 
-																	{/* Timeline Items */}
 																	<Box
 																		sx={{
 																			position: "relative",
@@ -1111,7 +1099,6 @@ const OrdersPage: React.FC = () => {
 												</Box>
 											</Collapse>
 
-											{/* Action Buttons */}
 											{canCancelOrder(order.status) && (
 												<Box
 													sx={{
@@ -1140,7 +1127,6 @@ const OrdersPage: React.FC = () => {
 					</Grid>
 				)}
 
-				{/* Pagination */}
 				{totalPages > 1 && (
 					<Box sx={{ display: "flex", justifyContent: "center", mt: 4 }}>
 						<Paper elevation={0} sx={{ p: 2, borderRadius: 3 }}>
@@ -1155,7 +1141,6 @@ const OrdersPage: React.FC = () => {
 					</Box>
 				)}
 
-				{/* Cancel Order Dialog */}
 				<Dialog open={cancelDialog.open} onClose={handleCloseCancelDialog} maxWidth="sm" fullWidth>
 					<DialogTitle>Hủy đơn hàng</DialogTitle>
 					<DialogContent>

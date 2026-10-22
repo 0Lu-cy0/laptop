@@ -8,16 +8,9 @@ const paymentService = new PaymentService();
 
 export const momoCallback = async (req: Request, res: Response) => {
 	try {
-		console.log("MoMo Callback Data:", req.body);
 
 		const result = await orderService.handleMoMoCallback(req.body);
 
-		// Log payment result for debugging
-		console.log("MoMo Payment Result:", {
-			orderId: req.body.orderId,
-			resultCode: req.body.resultCode,
-			success: result.success,
-		});
 
 		return res.json(ApiResponse.success(result, result.message));
 	} catch (error) {
@@ -30,9 +23,7 @@ export const momoReturn = async (req: Request, res: Response) => {
 	const { orderId, resultCode, transId, message } = req.query;
 
 	try {
-		console.log("🔄 MoMo Return URL:", { orderId, resultCode, transId });
 
-		// Trigger callback to update order status (for mock mode)
 		if (orderId) {
 			try {
 				const callbackData = {
@@ -44,13 +35,11 @@ export const momoReturn = async (req: Request, res: Response) => {
 				};
 
 				await orderService.handleMoMoCallback(callbackData);
-				console.log("✅ Order status updated via return URL");
 			} catch (callbackError) {
 				console.error("⚠️ Failed to update order status:", callbackError);
 			}
 		}
 
-		// Redirect to frontend
 		if (resultCode === "0") {
 			return res.redirect(`${process.env.CLIENT_URL}/order-success?orderId=${orderId}&status=success`);
 		} else {
@@ -119,7 +108,6 @@ export const createMoMoPaymentUrl = async (req: Request, res: Response) => {
 			return res.status(400).json(ApiResponse.error("Order number is required"));
 		}
 
-		// Get order and create payment URL
 		const result = await orderService.createMoMoPaymentForOrder(orderNumber, userId);
 
 		return res.json(ApiResponse.success(result, "MoMo payment URL created successfully"));
@@ -129,14 +117,12 @@ export const createMoMoPaymentUrl = async (req: Request, res: Response) => {
 	}
 };
 
-// Confirm payment từ MoMo return URL parameters
 export const confirmPaymentFromReturn = async (req: Request, res: Response) => {
 	try {
 		const { orderNumber, resultCode } = req.query;
 		const userToken = (req as any).user;
 		const userId = userToken?.userId || userToken?.id;
 
-		console.log("🔄 Confirming payment from return URL:", { orderNumber, resultCode, userId });
 
 		if (!orderNumber || !resultCode) {
 			return res.status(400).json(ApiResponse.error("Order number and result code are required"));
@@ -155,7 +141,6 @@ export const confirmPaymentFromReturn = async (req: Request, res: Response) => {
 	}
 };
 
-// ====== ADMIN ENDPOINTS ======
 
 export const getAllPayments = async (req: Request, res: Response) => {
 	const { page = 1, limit = 20, status, method, startDate, endDate } = req.query;
@@ -208,12 +193,10 @@ export const updatePaymentStatus = async (req: Request, res: Response) => {
 	}
 };
 
-// Manual trigger callback for testing
 export const manualMomoCallback = async (req: Request, res: Response) => {
 	const { orderNumber } = req.params;
 
 	try {
-		console.log("🔧 Manual MoMo callback triggered for:", orderNumber);
 
 		const callbackData = {
 			orderId: orderNumber,

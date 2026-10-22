@@ -60,7 +60,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, adminOnly = f
 	return <>{children}</>;
 };
 
-// Component to handle admin auto-redirect
+
 const HomeWithRedirect: React.FC = () => {
 	const { user } = useAuth();
 
@@ -78,10 +78,9 @@ const App: React.FC = () => {
 			<CssBaseline />
 			<AuthProvider>
 				<CartProvider>
-					<Router>
+					<Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
 						<div className="App">
 							<Routes>
-								{/* Public Routes */}
 								<Route index element={<HomeWithRedirect />} />
 								<Route path="/" element={<HomeWithRedirect />} />
 								<Route path="/home" element={<HomeWithRedirect />} />
@@ -91,7 +90,6 @@ const App: React.FC = () => {
 								<Route path="/register" element={<RegisterPage />} />
 								<Route path="/forgot-password" element={<ForgotPasswordPage />} />
 
-								{/* Protected User Routes */}
 								<Route
 									path="/cart"
 									element={
@@ -165,7 +163,6 @@ const App: React.FC = () => {
 									}
 								/>
 
-								{/* Step-up re-authentication (cascade YC4) */}
 								<Route
 									path="/stepup"
 									element={
@@ -175,7 +172,6 @@ const App: React.FC = () => {
 									}
 								/>
 
-								{/* Admin Routes */}
 								<Route
 									path="/admin"
 									element={
@@ -265,7 +261,6 @@ const App: React.FC = () => {
 									}
 								/>
 
-								{/* Cascade security monitoring (YC4) */}
 								<Route
 									path="/admin/security"
 									element={
@@ -275,7 +270,6 @@ const App: React.FC = () => {
 									}
 								/>
 
-								{/* Catch all route */}
 								<Route path="*" element={<Navigate to="/" replace />} />
 							</Routes>
 

@@ -83,7 +83,6 @@ const CouponForm: React.FC<CouponFormProps> = ({ coupon, onSave, onCancel }) => 
 		<LocalizationProvider dateAdapter={AdapterDayjs}>
 			<Box component="form" onSubmit={handleSubmit} sx={{ mt: 2 }}>
 				<Grid container spacing={3}>
-					{/* Mã coupon */}
 					<Grid item xs={12} sm={6}>
 						<TextField
 							fullWidth
@@ -96,7 +95,6 @@ const CouponForm: React.FC<CouponFormProps> = ({ coupon, onSave, onCancel }) => 
 						/>
 					</Grid>
 
-					{/* Tên coupon */}
 					<Grid item xs={12} sm={6}>
 						<TextField
 							fullWidth
@@ -108,7 +106,6 @@ const CouponForm: React.FC<CouponFormProps> = ({ coupon, onSave, onCancel }) => 
 						/>
 					</Grid>
 
-					{/* Mô tả */}
 					<Grid item xs={12}>
 						<TextField
 							fullWidth
@@ -121,7 +118,6 @@ const CouponForm: React.FC<CouponFormProps> = ({ coupon, onSave, onCancel }) => 
 						/>
 					</Grid>
 
-					{/* Loại coupon */}
 					<Grid item xs={12} sm={6}>
 						<FormControl fullWidth required>
 							<InputLabel>Loại giảm giá</InputLabel>
@@ -136,7 +132,6 @@ const CouponForm: React.FC<CouponFormProps> = ({ coupon, onSave, onCancel }) => 
 						</FormControl>
 					</Grid>
 
-					{/* Giá trị */}
 					<Grid item xs={12} sm={6}>
 						<TextField
 							fullWidth
@@ -152,7 +147,6 @@ const CouponForm: React.FC<CouponFormProps> = ({ coupon, onSave, onCancel }) => 
 						/>
 					</Grid>
 
-					{/* Đơn hàng tối thiểu */}
 					<Grid item xs={12} sm={6}>
 						<TextField
 							fullWidth
@@ -165,7 +159,6 @@ const CouponForm: React.FC<CouponFormProps> = ({ coupon, onSave, onCancel }) => 
 						/>
 					</Grid>
 
-					{/* Giảm tối đa (chỉ với %) */}
 					{formData.type === "PERCENTAGE" && (
 						<Grid item xs={12} sm={6}>
 							<TextField
@@ -180,7 +173,6 @@ const CouponForm: React.FC<CouponFormProps> = ({ coupon, onSave, onCancel }) => 
 						</Grid>
 					)}
 
-					{/* Giới hạn sử dụng */}
 					<Grid item xs={12} sm={6}>
 						<TextField
 							fullWidth
@@ -193,7 +185,6 @@ const CouponForm: React.FC<CouponFormProps> = ({ coupon, onSave, onCancel }) => 
 						/>
 					</Grid>
 
-					{/* Ngày bắt đầu */}
 					<Grid item xs={12} sm={6}>
 						<DatePicker
 							label="Ngày bắt đầu"
@@ -203,7 +194,6 @@ const CouponForm: React.FC<CouponFormProps> = ({ coupon, onSave, onCancel }) => 
 						/>
 					</Grid>
 
-					{/* Ngày kết thúc */}
 					<Grid item xs={12} sm={6}>
 						<DatePicker
 							label="Ngày kết thúc"
@@ -214,7 +204,6 @@ const CouponForm: React.FC<CouponFormProps> = ({ coupon, onSave, onCancel }) => 
 						/>
 					</Grid>
 
-					{/* Trạng thái */}
 					<Grid item xs={12} sm={6}>
 						<FormControl fullWidth>
 							<InputLabel>Trạng thái</InputLabel>
@@ -229,7 +218,6 @@ const CouponForm: React.FC<CouponFormProps> = ({ coupon, onSave, onCancel }) => 
 						</FormControl>
 					</Grid>
 
-					{/* Chỉ dành cho đơn đầu */}
 					<Grid item xs={12} sm={6}>
 						<FormControlLabel
 							control={
@@ -242,7 +230,6 @@ const CouponForm: React.FC<CouponFormProps> = ({ coupon, onSave, onCancel }) => 
 						/>
 					</Grid>
 
-					{/* Preview */}
 					<Grid item xs={12}>
 						<Box
 							sx={{ p: 2, bgcolor: "background.paper", borderRadius: 1, border: 1, borderColor: "divider" }}
@@ -267,7 +254,6 @@ const CouponForm: React.FC<CouponFormProps> = ({ coupon, onSave, onCancel }) => 
 						</Box>
 					</Grid>
 
-					{/* Buttons */}
 					<Grid item xs={12}>
 						<Box sx={{ display: "flex", gap: 2, justifyContent: "flex-end" }}>
 							<Button onClick={onCancel} variant="outlined">

@@ -1,19 +1,3 @@
-/**
- * seedCatalog.ts — Seed catalog shop (sản phẩm + ảnh + review + phụ trợ).
- *
- * Chạy từ thư mục E-commerce-BE:
- *   npx ts-node src/scripts/seedCatalog.ts
- *
- * Nguyên tắc (pha seed dữ liệu testbed NCKH):
- * - Dữ liệu lấy từ ./catalogData.ts — sửa dữ liệu ở đó, không sửa file này.
- * - IDEMPOTENT: upsert theo sku (product), slug (category/brand),
- *   (productId, imageUrl) (product_images), (userId, productId) (reviews),
- *   code (coupon), email (reviewer account), (title, position) (banner).
- *   Chạy lại bao nhiêu lần cũng không nhân đôi.
- * - Chỉ THÊM/cập nhật dữ liệu của đợt này. Không DELETE bất cứ thứ gì,
- *   không đụng 2 sản phẩm seed gốc, tài khoản hay đơn hàng hiện có.
- * - Khởi tạo DataSource/env y hệt seed.ts gốc (src/config/database).
- */
 import "reflect-metadata";
 import bcryptjs from "bcryptjs";
 import AppDataSource from "../config/database";
@@ -51,7 +35,6 @@ function printCounters(label: string, c: Counters) {
 	console.log(`  ${label}: +${c.added} thêm, ~${c.updated} cập nhật, =${c.skipped} bỏ qua`);
 }
 
-/** Nối detailSections + FAQ vào cuối description (quy ước map trường — schema_plan.md mục 4). */
 function buildDescription(p: CatalogProduct): string {
 	const parts = [p.description.trim()];
 	if (p.detailSections?.trim()) parts.push(p.detailSections.trim());
@@ -83,7 +66,6 @@ async function seedCatalog() {
 		const bannerRepo = AppDataSource.getRepository(Banner);
 		const couponRepo = AppDataSource.getRepository(Coupon);
 
-		// --- 1. Categories (upsert theo slug) --------------------------------
 		for (const c of CATEGORIES) {
 			const existing = await categoryRepo.findOne({ where: { slug: c.slug } });
 			if (existing) {
@@ -100,7 +82,6 @@ async function seedCatalog() {
 			}
 		}
 
-		// --- 2. Brands (upsert theo slug) ------------------------------------
 		for (const b of BRANDS) {
 			const existing = await brandRepo.findOne({ where: { slug: b.slug } });
 			if (existing) {
@@ -126,7 +107,6 @@ async function seedCatalog() {
 			}
 		}
 
-		// --- 3. Reviewer accounts (chỉ khi bật cờ) ---------------------------
 		if (ENABLE_REVIEWER_ACCOUNTS) {
 			for (const acc of REVIEWER_ACCOUNTS) {
 				const existing = await userRepo.findOne({ where: { email: acc.email } });
@@ -148,7 +128,6 @@ async function seedCatalog() {
 			}
 		}
 
-		// --- 4. Products (upsert theo sku) + images + reviews -----------------
 		for (const p of PRODUCTS) {
 			const category = await categoryRepo.findOne({ where: { slug: p.categorySlug } });
 			const brand = await brandRepo.findOne({ where: { slug: p.brandSlug } });
@@ -206,7 +185,6 @@ async function seedCatalog() {
 				stats.products.added++;
 			}
 
-			// 4a. Product images — upsert theo (productId, imageUrl)
 			for (const [idx, url] of p.images.entries()) {
 				const existingImage = await imageRepo.findOne({ where: { productId: product.id, imageUrl: url } });
 				if (existingImage) {
@@ -231,8 +209,6 @@ async function seedCatalog() {
 				}
 			}
 
-			// 4b. Reviews — 1 review/user/sản phẩm (giống ràng buộc ở review.service),
-			//     kiểm tra trùng theo (userId, productId).
 			let reviewsTouched = false;
 			for (const r of p.reviews ?? []) {
 				const reviewer = await userRepo.findOne({ where: { email: r.reviewerEmail } });
@@ -265,7 +241,7 @@ async function seedCatalog() {
 							comment: r.comment,
 							pros: r.pros,
 							cons: r.cons,
-							status: ReviewStatus.APPROVED, // review.service cũng tự duyệt khi tạo qua API
+							status: ReviewStatus.APPROVED,
 							isVerifiedPurchase: r.isVerifiedPurchase ?? false,
 						}),
 					);
@@ -274,8 +250,6 @@ async function seedCatalog() {
 				reviewsTouched = true;
 			}
 
-			// 4c. Đồng bộ rating/reviewCount trên product từ reviews APPROVED
-			//     (FE thẻ sản phẩm đọc 2 cột này trên product).
 			if (reviewsTouched) {
 				const approved = await reviewRepo.find({
 					where: { productId: product.id, status: ReviewStatus.APPROVED },
@@ -289,7 +263,6 @@ async function seedCatalog() {
 			}
 		}
 
-		// --- 5. Banners (chỉ khi bật cờ) — kiểm tra trùng theo (title, position)
 		if (ENABLE_BANNERS) {
 			for (const b of BANNERS) {
 				const position = (b.position ?? "HERO") as BannerPosition;
@@ -322,7 +295,6 @@ async function seedCatalog() {
 			}
 		}
 
-		// --- 6. Coupons (chỉ khi bật cờ) — upsert theo code -------------------
 		if (ENABLE_COUPONS) {
 			for (const c of COUPONS) {
 				const fields = {
@@ -341,7 +313,7 @@ async function seedCatalog() {
 				};
 				const existing = await couponRepo.findOne({ where: { code: c.code } });
 				if (existing) {
-					Object.assign(existing, fields); // không đụng usedCount
+					Object.assign(existing, fields);
 					await couponRepo.save(existing);
 					stats.coupons.updated++;
 				} else {
@@ -351,7 +323,6 @@ async function seedCatalog() {
 			}
 		}
 
-		// --- Tổng kết ----------------------------------------------------------
 		console.log("📦 Seed catalog — tổng kết:");
 		printCounters("categories      ", stats.categories);
 		printCounters("brands          ", stats.brands);

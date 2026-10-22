@@ -15,8 +15,6 @@ export const createOrder = async (req: Request, res: Response) => {
 	const userToken = (req as any).user;
 	const userId = userToken?.userId || userToken?.id;
 
-	console.log("🎯 Order Controller - Full user token:", userToken);
-	console.log("🎯 Order Controller - userId extracted:", userId);
 
 	if (!userId) {
 		return res.status(401).json(ApiResponse.error("User not authenticated"));
@@ -35,7 +33,6 @@ export const createOrder = async (req: Request, res: Response) => {
 		couponCode,
 	} = req.body;
 
-	// Validation
 	if (!shippingAddress || !shippingWard || !shippingDistrict || !shippingCity || !shippingPhone || !customerName) {
 		return res.status(400).json(ApiResponse.error("All shipping information is required"));
 	}
@@ -73,11 +70,6 @@ export const getMyOrders = async (req: Request, res: Response) => {
 
 	const { status, page = 1, limit = 10 } = req.query;
 
-	console.log("🔍 DEBUG getMyOrders:");
-	console.log("- userId:", userId);
-	console.log("- status:", status);
-	console.log("- page:", page);
-	console.log("- limit:", limit);
 
 	if (!userId) {
 		return res.status(401).json(ApiResponse.error("User not authenticated"));
@@ -90,11 +82,6 @@ export const getMyOrders = async (req: Request, res: Response) => {
 		parseInt(limit as string),
 	);
 
-	console.log("📊 Query result:", {
-		ordersCount: result.orders.length,
-		total: result.pagination.total,
-		statuses: result.orders.map((o) => o.status),
-	});
 
 	return res.json(ApiResponse.success(result, "Orders retrieved successfully"));
 };
@@ -141,12 +128,11 @@ export const updateShippingAddress = async (req: Request, res: Response) => {
 	return res.json(ApiResponse.success(result, "Shipping address updated successfully"));
 };
 
-// Admin endpoints
 export const getAllOrders = async (req: Request, res: Response) => {
 	const { status, page = 1, limit = 20 } = req.query;
 
 	const result = await orderService.getUserOrders(
-		undefined, // No userId filter for admin
+		undefined,
 		status as OrderStatus,
 		parseInt(page as string),
 		parseInt(limit as string),
@@ -183,17 +169,15 @@ export const updatePaymentStatus = async (req: Request, res: Response) => {
 
 export const getOrderByIdAdmin = async (req: Request, res: Response) => {
 	const { orderId } = req.params;
-	const order = await orderService.getOrderById(orderId); // No userId restriction for admin
+	const order = await orderService.getOrderById(orderId);
 
 	return res.json(ApiResponse.success(order, "Order retrieved successfully"));
 };
 
-// tạo order
 export const buyNow = async (req: Request, res: Response) => {
 	const userToken = (req as any).user;
 	const userId = userToken?.userId || userToken?.id;
 
-	console.log("🛒 Buy Now - userId:", userId);
 
 	if (!userId) {
 		return res.status(401).json(ApiResponse.error("User not authenticated"));
@@ -201,7 +185,6 @@ export const buyNow = async (req: Request, res: Response) => {
 
 	const { productId, quantity, paymentMethod, notes, couponCode } = req.body;
 
-	// Validation
 	if (!productId || !quantity || !paymentMethod) {
 		return res.status(400).json(ApiResponse.error("productId, quantity và paymentMethod là required"));
 	}
@@ -232,7 +215,6 @@ export const buyNow = async (req: Request, res: Response) => {
 	} catch (error: any) {
 		console.error("Buy Now Error:", error);
 
-		// Handle specific errors
 		if (error.message.includes("địa chỉ giao hàng mặc định")) {
 			return res.status(400).json(ApiResponse.error(error.message));
 		}
@@ -241,7 +223,6 @@ export const buyNow = async (req: Request, res: Response) => {
 	}
 };
 
-// Resend order confirmation email
 export const resendOrderEmail = async (req: Request, res: Response) => {
 	const userId = (req as any).user?.userId;
 	const { orderNumber } = req.params;
@@ -263,7 +244,6 @@ export const resendOrderEmail = async (req: Request, res: Response) => {
 	}
 };
 
-// Đặt đơn từ các sản phẩm được chọn trong giỏ hàng
 export const createOrderFromSelectedItems = async (req: Request, res: Response) => {
 	const userToken = (req as any).user;
 	const userId = userToken?.userId || userToken?.id;
@@ -286,7 +266,6 @@ export const createOrderFromSelectedItems = async (req: Request, res: Response) 
 		couponCode,
 	} = req.body;
 
-	// Validation
 	if (!cartItemIds || !Array.isArray(cartItemIds) || cartItemIds.length === 0) {
 		return res.status(400).json(ApiResponse.error("Cart item IDs are required"));
 	}
@@ -327,7 +306,6 @@ export const createOrderFromSelectedItems = async (req: Request, res: Response) 
 	}
 };
 
-// Admin cancel order
 export const adminCancelOrder = async (req: Request, res: Response) => {
 	const { orderId } = req.params;
 	const { reason } = req.body;

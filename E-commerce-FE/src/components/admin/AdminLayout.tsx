@@ -132,7 +132,7 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
 					style={{
 						background: tokens.colors.background.paper,
 						boxShadow: "2px 0 8px rgba(0,0,0,0.1)",
-						marginTop: "64px", // Header height
+						marginTop: "64px", 
 						height: "calc(100vh - 64px)",
 						position: "fixed",
 						left: 0,

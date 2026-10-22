@@ -7,10 +7,9 @@ interface ApiResponse<T = any> {
 }
 
 export const productService = {
-	// Tạo sản phẩm mới
+	
 	async createProduct(formData: FormData): Promise<ApiResponse> {
 		try {
-			console.log("Calling API:", `${API_BASE_URL}/api/products`);
 
 			const response = await fetch(`${API_BASE_URL}/api/products`, {
 				method: "POST",
@@ -18,11 +17,8 @@ export const productService = {
 				body: formData,
 			});
 
-			console.log("Response status:", response.status);
-			console.log("Response headers:", response.headers);
 
 			const result = await response.json();
-			console.log("Response data:", result);
 
 			if (response.ok) {
 				return { success: true, data: result, message: "Tạo sản phẩm thành công" };
@@ -35,7 +31,7 @@ export const productService = {
 		}
 	},
 
-	// Cập nhật sản phẩm
+	
 	async updateProduct(id: number, formData: FormData): Promise<ApiResponse> {
 		try {
 			const response = await fetch(`${API_BASE_URL}/api/products/${id}`, {
@@ -57,7 +53,7 @@ export const productService = {
 		}
 	},
 
-	// Xóa sản phẩm
+	
 	async deleteProduct(id: number): Promise<ApiResponse> {
 		try {
 			const response = await fetch(`${API_BASE_URL}/api/products/${id}`, {
@@ -77,7 +73,7 @@ export const productService = {
 		}
 	},
 
-	// Lấy danh sách sản phẩm
+	
 	async getProducts(page: number = 0, size: number = 10): Promise<ApiResponse> {
 		try {
 			const response = await fetch(`${API_BASE_URL}/api/products?page=${page}&size=${size}`, {
@@ -98,7 +94,7 @@ export const productService = {
 		}
 	},
 
-	// Lấy chi tiết sản phẩm
+	
 	async getProductById(id: number): Promise<ApiResponse> {
 		try {
 			const response = await fetch(`${API_BASE_URL}/api/products/${id}`, {

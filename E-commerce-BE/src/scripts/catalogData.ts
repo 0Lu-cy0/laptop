@@ -1,43 +1,14 @@
-/**
- * catalogData.ts — DỮ LIỆU catalog cho đợt seed shop (pha seed dữ liệu).
- *
- * File này CHỈ chứa dữ liệu. Logic nạp nằm ở seedCatalog.ts (cùng thư mục).
- * PHA B (2026-10-21): đã điền đủ 36 sản phẩm từ catalog_plan.md (W1) theo
- * quy ước map trường của schema_plan.md, kèm reviews/coupons/banners demo.
- *
- * Quy ước map trường (chi tiết: work/seed_data/schema_plan.md):
- * - `description`   : đoạn mở đầu/ngắn của sản phẩm (W1 viết theo khung FIA).
- * - `detailSections`: các mục 1–7 của khung 8 mục — script tự nối vào CUỐI
- *                     `description` khi lưu DB.
- * - `faq`           : mục 8 (5 câu hỏi–đáp) — script tự nối vào cuối
- *                     `description` sau detailSections, tiền tố "Câu hỏi thường gặp".
- * - `specifications`: khối thông số text thuần, mỗi dòng "Nhãn: Giá trị" (giữ
- *                     nguyên ghi chú nguồn của W1, gồm cả "[chưa tra được]").
- *                     Các thông số chính đồng thời điền vào cột typed tương
- *                     ứng; trường nào W1 ghi [chưa tra được] thì BỎ TRỐNG
- *                     cột typed (không đoán).
- * - Ảnh: quy ước đội ảnh — ["/images/products/<slug>.jpg", "...-2.jpg",
- *   "...-3.jpg"]; W4 đối chiếu file thật trên đĩa và cắt phần tử không tồn tại.
- * - stock/sold: số DEMO (trừ các model W1 ghi ngừng bán/hết hàng tại nguồn →
- *   stock = 0; 6 model stock=0 mang status="OUT_OF_STOCK" qua trường status
- *   tuỳ chọn của CatalogProduct — seedCatalog tôn trọng trường này, mặc định ACTIVE).
- * - Slug category theo DB thật (schema_plan.md mục 3): gaming-laptop,
- *   business-laptop, ultrabook, workstation, budget-laptop.
- */
-// ---------------------------------------------------------------------------
-// Kiểu dữ liệu
-// ---------------------------------------------------------------------------
 
 export interface CatalogCategory {
 	name: string;
-	slug: string; // khoá upsert
+	slug: string;
 	description?: string;
 	sortOrder?: number;
 }
 
 export interface CatalogBrand {
 	name: string;
-	slug: string; // khoá upsert
+	slug: string;
 	description?: string;
 	country?: string;
 	logo?: string;
@@ -45,37 +16,29 @@ export interface CatalogBrand {
 }
 
 export interface CatalogReview {
-	/** Email của user đánh giá — user phải tồn tại trong DB (hoặc nằm trong REVIEWER_ACCOUNTS khi cờ bật). */
 	reviewerEmail: string;
-	rating: number; // 1–5, nguyên
+	rating: number;
 	title?: string;
 	comment?: string;
 	pros?: string[];
 	cons?: string[];
-	/** Mặc định false. Chỉ đặt true khi điều phối viên chốt kèm phương án đơn hàng (xem schema_plan.md). */
 	isVerifiedPurchase?: boolean;
 }
 
 export interface CatalogProduct {
-	sku: string; // khoá upsert (unique trong DB)
-	slug: string; // unique trong DB
+	sku: string;
+	slug: string;
 	name: string;
-	/** Category/brand tham chiếu bằng slug — phải có trong DB hoặc trong CATEGORIES/BRANDS ở dưới. */
 	categorySlug: string;
 	brandSlug: string;
-	price: number; // VND
-	discountPrice?: number; // VND, < price
+	price: number;
+	discountPrice?: number;
 	stock?: number;
 	sold?: number;
-	/** Đoạn mô tả mở đầu (xem quy ước ở đầu file). */
 	description: string;
-	/** Các mục chi tiết (khung 8 mục của W1) — script nối vào cuối description. */
 	detailSections?: string;
-	/** FAQ dạng text — script nối vào cuối description, sau detailSections. */
 	faq?: string;
-	/** Thông số dạng text, mỗi dòng "Nhãn: Giá trị". */
 	specifications?: string;
-	// Cột typed (API chi tiết sản phẩm trả các cột này):
 	processor?: string;
 	ram?: string;
 	storage?: string;
@@ -84,14 +47,12 @@ export interface CatalogProduct {
 	resolution?: string;
 	refreshRate?: string;
 	operatingSystem?: string;
-	weight?: number; // kg — cột decimal(3,2), phải < 10
+	weight?: number;
 	dimensions?: string;
 	color?: string;
 	battery?: string;
 	ports?: string;
-	/** Danh sách ảnh local, phần tử đầu là ảnh chính/thumbnail. */
 	images: string[];
-	/** Trạng thái hiển thị — mặc định ACTIVE; đặt OUT_OF_STOCK cho model hết hàng (stock=0). */
 	status?: "ACTIVE" | "OUT_OF_STOCK";
 	isFeatured?: boolean;
 	isNewArrival?: boolean;
@@ -103,7 +64,7 @@ export interface CatalogProduct {
 }
 
 export interface CatalogBanner {
-	title: string; // + position là khoá kiểm tra trùng (bảng banners không có unique)
+	title: string;
 	description?: string;
 	imageUrl: string;
 	mobileImageUrl?: string;
@@ -114,7 +75,7 @@ export interface CatalogBanner {
 }
 
 export interface CatalogCoupon {
-	code: string; // khoá upsert (unique trong DB)
+	code: string;
 	name: string;
 	description?: string;
 	type: "PERCENTAGE" | "FIXED_AMOUNT";
@@ -123,36 +84,25 @@ export interface CatalogCoupon {
 	maxDiscountAmount?: number;
 	usageLimit?: number;
 	usageLimitPerUser?: number;
-	startDate: string; // ISO 8601
-	endDate: string; // ISO 8601
+	startDate: string;
+	endDate: string;
 	isFirstOrderOnly?: boolean;
 }
 
 export interface CatalogReviewerAccount {
 	userName: string;
-	email: string; // khoá upsert
+	email: string;
 	fullName: string;
-	/** Mật khẩu plaintext CHỈ dành cho tài khoản demo seed — script băm bcrypt trước khi lưu, giống seed.ts gốc. */
 	password: string;
 }
 
-// ---------------------------------------------------------------------------
-// Cờ bật/tắt các nhánh phụ (điều phối viên chốt — xem schema_plan.md mục 5)
-// ---------------------------------------------------------------------------
 
-/** Tạo tài khoản người đánh giá demo riêng (tiếng Việt) để reviews không dồn vào 1 user test. */
 export const ENABLE_REVIEWER_ACCOUNTS = true;
-/** Nạp banners (ảnh theo quy ước đội ảnh: /images/banners/*.jpg — W4 đối chiếu file thật). */
 export const ENABLE_BANNERS = true;
-/** Nạp coupons khuyến mãi. */
 export const ENABLE_COUPONS = true;
 
-// ---------------------------------------------------------------------------
-// Dữ liệu nền bổ sung (chỉ phần CHƯA có trong DB; upsert theo slug)
-// ---------------------------------------------------------------------------
 
 export const CATEGORIES: CatalogCategory[] = [
-	// DB đã có đủ 5 category — không khai thêm.
 ];
 
 export const BRANDS: CatalogBrand[] = [
@@ -160,11 +110,6 @@ export const BRANDS: CatalogBrand[] = [
 	{ name: "Gigabyte", slug: "gigabyte", country: "Taiwan", description: "Hãng phần cứng Đài Loan — dòng laptop gaming G series.", sortOrder: 8 },
 ];
 
-// ---------------------------------------------------------------------------
-// Sản phẩm — 36 sản phẩm từ catalog_plan.md (W1, tra cứu 2026-10-21)
-// Dữ liệu đánh giá seed demo: reviews trong từng sản phẩm là dữ liệu demo
-// (tài khoản reviewer demo, isVerifiedPurchase=false, status APPROVED do script đặt).
-// ---------------------------------------------------------------------------
 
 export const PRODUCTS: CatalogProduct[] = [
 	{
@@ -1163,12 +1108,7 @@ export const PRODUCTS: CatalogProduct[] = [
 	},
 ];
 
-// ---------------------------------------------------------------------------
-// Dữ liệu phụ (chỉ nạp khi cờ tương ứng bật — cả 3 cờ đang BẬT)
-// ---------------------------------------------------------------------------
 
-// Tài khoản reviewer DEMO ONLY — mật khẩu demo thống nhất "Reviewer@123"
-// (DEMO ONLY, chỉ dùng cho dữ liệu seed demo của shop thử nghiệm).
 export const REVIEWER_ACCOUNTS: CatalogReviewerAccount[] = [
 	{ userName: "reviewer1", email: "reviewer1@laptopstore.com", fullName: "Nguyễn Văn An", password: "Reviewer@123" },
 	{ userName: "reviewer2", email: "reviewer2@laptopstore.com", fullName: "Trần Thị Bích Ngọc", password: "Reviewer@123" },

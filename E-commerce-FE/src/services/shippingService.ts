@@ -1,9 +1,9 @@
 import api from "./api";
 
 export interface ShippingCalculation {
-	distance: number; // kilometers
-	estimatedTime: number; // minutes
-	shippingFee: number; // VND
+	distance: number; 
+	estimatedTime: number; 
+	shippingFee: number; 
 	freeShipping: boolean;
 }
 

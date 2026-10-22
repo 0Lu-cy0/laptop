@@ -65,36 +65,36 @@ export interface UpdateReviewData {
 }
 
 const reviewService = {
-	// User: Tạo review
+	
 	createReview: async (data: CreateReviewData): Promise<Review> => {
 		const response = await api.post("/reviews", data);
 		return response.data.data;
 	},
 
-	// User: Cập nhật review
+	
 	updateReview: async (id: string, data: UpdateReviewData): Promise<Review> => {
 		const response = await api.put(`/reviews/${id}`, data);
 		return response.data.data;
 	},
 
-	// User: Xóa review
+	
 	deleteReview: async (id: string): Promise<void> => {
 		await api.delete(`/reviews/${id}`);
 	},
 
-	// User: Lấy reviews của mình
+	
 	getMyReviews: async (page = 1, limit = 10) => {
 		const response = await api.get("/reviews/my", { params: { page, limit } });
 		return response.data.data;
 	},
 
-	// User: Lấy sản phẩm chưa review
+	
 	getProductsToReview: async (): Promise<ProductToReview[]> => {
 		const response = await api.get("/reviews/products-to-review");
 		return response.data.data;
 	},
 
-	// Public: Lấy reviews của sản phẩm
+	
 	getProductReviews: async (
 		productId: string,
 		page = 1,
@@ -108,19 +108,19 @@ const reviewService = {
 		return response.data.data;
 	},
 
-	// Public: Lấy thống kê reviews
+	
 	getProductReviewStats: async (productId: string): Promise<ReviewStats> => {
 		const response = await api.get(`/reviews/product/${productId}/stats`);
 		return response.data.data;
 	},
 
-	// Like/dislike review
+	
 	likeReview: async (id: string, action: "like" | "dislike" | "remove"): Promise<Review> => {
 		const response = await api.post(`/reviews/${id}/like`, { action });
 		return response.data.data;
 	},
 
-	// Admin: Lấy tất cả reviews
+	
 	getAllReviews: async (page = 1, limit = 20, status?: string, productId?: string) => {
 		const response = await api.get("/reviews/admin/all", {
 			params: { page, limit, status, productId },
@@ -128,7 +128,7 @@ const reviewService = {
 		return response.data.data;
 	},
 
-	// Admin: Duyệt/từ chối review
+	
 	adminReviewAction: async (
 		id: string,
 		status: "PENDING" | "APPROVED" | "REJECTED",
@@ -141,7 +141,7 @@ const reviewService = {
 		return response.data.data;
 	},
 
-	// Admin: Xóa review
+	
 	adminDeleteReview: async (id: string): Promise<void> => {
 		await api.delete(`/reviews/admin/${id}`);
 	},

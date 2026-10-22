@@ -18,15 +18,12 @@ export class VALIDATION {
 	}
 
 	static isPasswordStrong(value: string): boolean {
-		// enforce password strength: at least one uppercase, one lowercase, one digit, minimum length 8, allow special characters
 		const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
 		if (!passwordRegex.test(value)) {
-			// use specific password validation error code
 			throw new ApiException(ErrorCode.VALIDATION_PASSWORD, ErrorCode.VALIDATION_PASSWORD.message);
 		}
 		return true;
 	}
-	// accept string or number to preserve leading zeros in phone numbers
 	static isPhoneNumberValid(value: string | number): boolean {
 		const phoneRegex = /^(0[3|5|7|8|9])[0-9]{8}$/;
 		const asString = String(value);

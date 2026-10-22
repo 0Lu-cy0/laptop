@@ -25,22 +25,6 @@ import Layout from "../../components/layout/Layout";
 import { Button } from "../../components/ui";
 import api from "../../services/api";
 
-/**
- * StepUpPage — trang xác thực lại phiên (route /stepup, ProtectedRoute).
- *
- * Khi phiên bị cascade gắn cờ `stepup_required` (quyết định BLOCK) và người dùng
- * chạm vào action nhạy cảm (tạo đơn, đổi mật khẩu), backend trả
- * 401 { code: "STEPUP_REQUIRED" } và FE chuyển tới đây.
- *
- * - Nhập đúng mật khẩu hiện tại -> POST /api/auth/v1/stepup/verify 200 ->
- *   cờ bị xoá, quay lại trang trước (location.state.from) hoặc "/".
- * - Sai mật khẩu -> đếm attempts; đủ 3 lần -> BE trả 401 SESSION_TERMINATED
- *   (huỷ phiên), FE hiển thị "phiên đã bị huỷ, vui lòng đăng nhập lại" và
- *   chuyển /login.
- *
- * Lưu ý: request verify dùng `_retry: true` để interceptor refresh-token của
- * api.ts không tự retry (tránh vô tình tiêu thêm attempts phía server).
- */
 
 const PageWrapper = styled.div`
 	min-height: 100vh;
@@ -151,13 +135,11 @@ const StepUpPage: React.FC = () => {
 		setSubmitting(true);
 
 		try {
-			// _retry: true -> interceptor api.ts bỏ qua refresh tự động, không retry request này.
 			await api.post(
 				"/auth/v1/stepup/verify",
 				{ currentPassword: password },
 				{ _retry: true } as any,
 			);
-			// 200: cờ stepup_required đã được xoá -> quay lại nơi người dùng đang làm dở.
 			navigate(returnTo, { replace: true });
 		} catch (err: any) {
 			const code = err.response?.data?.code;

@@ -8,7 +8,6 @@ import ErrorCode from "../exception/ErrorCode";
 class StoreLocationService {
 	private storeLocationRepo = AppDataSource.getRepository(StoreLocation);
 
-	// Get all store locations (public)
 	async getAllStoreLocations(): Promise<StoreLocationRes[]> {
 		const locations = await this.storeLocationRepo.find({
 			where: { isActive: true },
@@ -17,7 +16,6 @@ class StoreLocationService {
 		return locations.map((loc) => StoreLocationRes.fromEntity(loc));
 	}
 
-	// Get all store locations for admin (including inactive)
 	async getAllStoreLocationsAdmin(): Promise<StoreLocationRes[]> {
 		const locations = await this.storeLocationRepo.find({
 			order: { isMain: "DESC", createdAt: "DESC" },
@@ -25,7 +23,6 @@ class StoreLocationService {
 		return locations.map((loc) => StoreLocationRes.fromEntity(loc));
 	}
 
-	// Get main store location
 	async getMainStoreLocation(): Promise<StoreLocationRes | null> {
 		const location = await this.storeLocationRepo.findOne({
 			where: { isMain: true, isActive: true },
@@ -33,7 +30,6 @@ class StoreLocationService {
 		return location ? StoreLocationRes.fromEntity(location) : null;
 	}
 
-	// Get store location by ID
 	async getStoreLocationById(id: string): Promise<StoreLocationRes> {
 		const location = await this.storeLocationRepo.findOne({
 			where: { id },
@@ -46,9 +42,7 @@ class StoreLocationService {
 		return StoreLocationRes.fromEntity(location);
 	}
 
-	// Create new store location
 	async createStoreLocation(data: CreateStoreLocationReq): Promise<StoreLocationRes> {
-		// If setting as main, remove main from others
 		if (data.isMain) {
 			await this.storeLocationRepo.update({ isMain: true }, { isMain: false });
 		}
@@ -59,7 +53,6 @@ class StoreLocationService {
 		return StoreLocationRes.fromEntity(saved);
 	}
 
-	// Update store location
 	async updateStoreLocation(id: string, data: UpdateStoreLocationReq): Promise<StoreLocationRes> {
 		const location = await this.storeLocationRepo.findOne({
 			where: { id },
@@ -69,7 +62,6 @@ class StoreLocationService {
 			throw new ApiException(ErrorCode.NOT_FOUND, "Store location not found");
 		}
 
-		// If setting as main, remove main from others
 		if (data.isMain) {
 			await this.storeLocationRepo.update({ isMain: true }, { isMain: false });
 		}
@@ -80,7 +72,6 @@ class StoreLocationService {
 		return StoreLocationRes.fromEntity(updated);
 	}
 
-	// Delete store location
 	async deleteStoreLocation(id: string): Promise<void> {
 		const location = await this.storeLocationRepo.findOne({
 			where: { id },

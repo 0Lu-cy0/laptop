@@ -55,13 +55,10 @@ export class ProductService {
 			.leftJoinAndSelect("product.images", "images")
 			.where("product.status = :status", { status: ProductStatus.ACTIVE });
 
-		// Apply filters
 		this.applyFilters(queryBuilder, filters);
 
-		// Apply sorting
 		queryBuilder.orderBy(`product.${sort.field}`, sort.order);
 
-		// Pagination
 		const skip = (page - 1) * limit;
 		queryBuilder.skip(skip).take(limit);
 
@@ -95,7 +92,6 @@ export class ProductService {
 			throw new ApiException(ErrorCode.PRODUCT_NOT_FOUND, "Product not found");
 		}
 
-		// Increment view count
 		await this.productRepository.increment({ id }, "viewCount", 1);
 
 		return this.formatProductDetail(product);
@@ -121,7 +117,6 @@ export class ProductService {
 			throw new ApiException(ErrorCode.PRODUCT_NOT_FOUND, "Product not found");
 		}
 
-		// Increment view count
 		await this.productRepository.increment({ id: product.id }, "viewCount", 1);
 
 		return this.formatProductDetail(product);
@@ -136,7 +131,6 @@ export class ProductService {
 		price: number;
 		discountPrice?: number;
 		stock: number;
-		// Flexible brand/category resolution
 		categoryId?: string;
 		brandId?: string;
 		categoryName?: string;
@@ -164,7 +158,6 @@ export class ProductService {
 		seoDescription?: string;
 		seoKeywords?: string;
 	}) {
-		// Resolve brandId và categoryId từ tên hoặc ID
 		const { brandId, categoryId } = await this.resolveBrandAndCategory({
 			brandId: data.brandId,
 			brandName: data.brandName,
@@ -172,7 +165,6 @@ export class ProductService {
 			categoryName: data.categoryName,
 		});
 
-		// Check if SKU or slug exists
 		const existing = await this.productRepository
 			.createQueryBuilder("product")
 			.where("product.sku = :sku OR product.slug = :slug", {
@@ -185,7 +177,6 @@ export class ProductService {
 			throw new ApiException(ErrorCode.PRODUCT_ALREADY_EXISTS, "Product SKU or slug already exists");
 		}
 
-		// Separate images and remove brandName/categoryName, then add resolved IDs
 		const { images, brandName, categoryName, ...productData } = data;
 		const product = this.productRepository.create({
 			...productData,
@@ -194,7 +185,6 @@ export class ProductService {
 		});
 		const savedProduct = await this.productRepository.save(product);
 
-		// Handle images if provided
 		if (images && images.length > 0) {
 			await this.addProductImages(savedProduct.id, images);
 		}
@@ -213,7 +203,6 @@ export class ProductService {
 			price: number;
 			discountPrice: number;
 			stock: number;
-			// Flexible brand/category resolution
 			categoryId?: string;
 			brandId?: string;
 			categoryName?: string;
@@ -248,7 +237,6 @@ export class ProductService {
 
 		let updateData = { ...data };
 
-		// Resolve brandId và categoryId nếu có brandName hoặc categoryName
 		if (data.brandName || data.categoryName || data.brandId || data.categoryId) {
 			const resolved = await this.resolveBrandAndCategory({
 				brandId: data.brandId,
@@ -257,16 +245,13 @@ export class ProductService {
 				categoryName: data.categoryName,
 			});
 
-			// Override với resolved IDs
 			updateData.categoryId = resolved.categoryId;
 			updateData.brandId = resolved.brandId;
 
-			// Remove name fields từ update data
 			delete updateData.brandName;
 			delete updateData.categoryName;
 		}
 
-		// Check SKU/slug conflicts
 		if (data.sku || data.slug) {
 			const existing = await this.productRepository
 				.createQueryBuilder("product")
@@ -282,10 +267,8 @@ export class ProductService {
 			}
 		}
 
-		// Filter out any relation fields that might cause issues
 		const { images, category, brand, reviews, ...safeData } = updateData as any;
 
-		// Only update if there's actual data to update
 		if (Object.keys(safeData).length > 0) {
 			Object.assign(product, safeData);
 			await this.productRepository.save(product);
@@ -304,7 +287,6 @@ export class ProductService {
 			throw new ApiException(ErrorCode.PRODUCT_NOT_FOUND, "Product not found");
 		}
 
-		// Delete associated images
 		if (product.images && product.images.length > 0) {
 			await this.imageRepository.delete({ productId: id });
 		}
@@ -509,18 +491,13 @@ export class ProductService {
 		};
 	}
 
-	/**
-	 * Helper: Tìm hoặc tạo brand từ tên
-	 */
 	private async findOrCreateBrand(brandName: string): Promise<Brand> {
-		// Tìm brand theo tên (case-insensitive)
 		let brand = await this.brandRepository
 			.createQueryBuilder("brand")
 			.where("LOWER(brand.name) = LOWER(:name)", { name: brandName.trim() })
 			.getOne();
 
 		if (!brand) {
-			// Tạo brand mới nếu chưa tồn tại
 			const newBrand = this.brandRepository.create({
 				name: brandName.trim(),
 				slug: this.generateSlug(brandName),
@@ -528,24 +505,18 @@ export class ProductService {
 				isActive: true,
 			});
 			brand = await this.brandRepository.save(newBrand);
-			console.log(`✅ Created new brand: ${brandName}`);
 		}
 
 		return brand;
 	}
 
-	/**
-	 * Helper: Tìm hoặc tạo category từ tên
-	 */
 	private async findOrCreateCategory(categoryName: string): Promise<Category> {
-		// Tìm category theo tên (case-insensitive)
 		let category = await this.categoryRepository
 			.createQueryBuilder("category")
 			.where("LOWER(category.name) = LOWER(:name)", { name: categoryName.trim() })
 			.getOne();
 
 		if (!category) {
-			// Tạo category mới nếu chưa tồn tại
 			const newCategory = this.categoryRepository.create({
 				name: categoryName.trim(),
 				slug: this.generateSlug(categoryName),
@@ -553,15 +524,11 @@ export class ProductService {
 				isActive: true,
 			});
 			category = await this.categoryRepository.save(newCategory);
-			console.log(`✅ Created new category: ${categoryName}`);
 		}
 
 		return category;
 	}
 
-	/**
-	 * Helper: Resolve brandId và categoryId từ tên hoặc ID
-	 */
 	private async resolveBrandAndCategory(data: {
 		brandId?: string;
 		brandName?: string;
@@ -571,12 +538,10 @@ export class ProductService {
 		let brandId: string;
 		let categoryId: string;
 
-		// Resolve Brand
 		if (data.brandName) {
 			const brand = await this.findOrCreateBrand(data.brandName);
 			brandId = brand.id;
 		} else if (data.brandId) {
-			// Verify brandId tồn tại
 			const brand = await this.brandRepository.findOne({
 				where: { id: data.brandId },
 			});
@@ -588,12 +553,10 @@ export class ProductService {
 			throw new ApiException(ErrorCode.BAD_REQUEST, "brandName hoặc brandId là bắt buộc");
 		}
 
-		// Resolve Category
 		if (data.categoryName) {
 			const category = await this.findOrCreateCategory(data.categoryName);
 			categoryId = category.id;
 		} else if (data.categoryId) {
-			// Verify categoryId tồn tại
 			const category = await this.categoryRepository.findOne({
 				where: { id: data.categoryId },
 			});
@@ -608,9 +571,6 @@ export class ProductService {
 		return { brandId, categoryId };
 	}
 
-	/**
-	 * Helper: Tạo slug từ text
-	 */
 	private generateSlug(text: string): string {
 		return text
 			.toLowerCase()

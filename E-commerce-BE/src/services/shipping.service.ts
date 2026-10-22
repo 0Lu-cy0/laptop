@@ -3,8 +3,8 @@ import { ApiException } from "../exception/ApiException";
 import ErrorCode from "../exception/ErrorCode";
 
 interface GraphHopperRoute {
-	distance: number; // meters
-	time: number; // milliseconds
+	distance: number;
+	time: number;
 }
 
 interface GraphHopperResponse {
@@ -12,38 +12,33 @@ interface GraphHopperResponse {
 }
 
 interface ShippingCalculation {
-	distance: number; // kilometers
-	estimatedTime: number; // minutes
-	shippingFee: number; // VND
+	distance: number;
+	estimatedTime: number;
+	shippingFee: number;
 	freeShipping: boolean;
 }
 
 class ShippingService {
 	private openRouteServiceUrl = "https://api.openrouteservice.org/v2/directions/driving-car";
 	private openRouteServiceKey =
-		process.env.OPENROUTE_API_KEY || "5b3ce3597851110001cf6248f6ac2b5ef09442ce9acfa0a98cc37eb8"; // Free tier API key
+		process.env.OPENROUTE_API_KEY || "5b3ce3597851110001cf6248f6ac2b5ef09442ce9acfa0a98cc37eb8";
 	private storeLocation = {
-		// Tọa độ cửa hàng của bạn (ví dụ: TP.HCM)
 		lat: parseFloat(process.env.STORE_LAT || "10.762622"),
 		lng: parseFloat(process.env.STORE_LNG || "106.660172"),
 	};
 
-	// Bảng giá ship theo khoảng cách (giống Shopee)
 	private shippingRates = [
-		{ maxDistance: 5, fee: 15000 }, // Dưới 5km: 15k
-		{ maxDistance: 10, fee: 25000 }, // 5-10km: 25k
-		{ maxDistance: 20, fee: 35000 }, // 10-20km: 35k
-		{ maxDistance: 50, fee: 50000 }, // 20-50km: 50k
-		{ maxDistance: Infinity, fee: 80000 }, // Trên 50km: 80k
+		{ maxDistance: 5, fee: 15000 },
+		{ maxDistance: 10, fee: 25000 },
+		{ maxDistance: 20, fee: 35000 },
+		{ maxDistance: 50, fee: 50000 },
+		{ maxDistance: Infinity, fee: 80000 },
 	];
 
-	private freeShippingThreshold = parseFloat(process.env.FREE_SHIPPING_THRESHOLD || "500000"); // 500k
+	private freeShippingThreshold = parseFloat(process.env.FREE_SHIPPING_THRESHOLD || "500000");
 
-	/**
-	 * Tính khoảng cách thẳng bằng công thức Haversine (km)
-	 */
 	private calculateHaversineDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
-		const R = 6371; // Bán kính Trái Đất (km)
+		const R = 6371;
 		const dLat = this.toRad(lat2 - lat1);
 		const dLon = this.toRad(lon2 - lon1);
 		const a =
@@ -57,12 +52,7 @@ class ShippingService {
 		return degrees * (Math.PI / 180);
 	}
 
-	/**
-	 * Tính khoảng cách và thời gian từ cửa hàng đến địa chỉ khách hàng
-	 * Dùng công thức Haversine + hệ số đường đi thực tế
-	 */
 	async calculateRoute(destinationLat: number, destinationLng: number): Promise<GraphHopperRoute> {
-		// Tính khoảng cách thẳng theo công thức Haversine
 		const straightDistance = this.calculateHaversineDistance(
 			this.storeLocation.lat,
 			this.storeLocation.lng,
@@ -70,19 +60,11 @@ class ShippingService {
 			destinationLng,
 		);
 
-		// Nhân hệ số 1.4 để ước lượng khoảng cách đường đi thực tế
-		// (đường thực tế luôn dài hơn đường chim bay do phải đi theo đường phố)
 		const routeDistance = straightDistance * 1.4;
 		const routeDistanceMeters = routeDistance * 1000;
 
-		// Ước tính thời gian: 30km/h trung bình trong thành phố
 		const estimatedTimeMs = (routeDistance / 30) * 60 * 60 * 1000;
 
-		console.log("📏 Shipping calculation:", {
-			straightDistance: straightDistance.toFixed(2) + " km",
-			routeDistance: routeDistance.toFixed(2) + " km",
-			estimatedTime: Math.ceil(estimatedTimeMs / 1000 / 60) + " phút",
-		});
 
 		return {
 			distance: routeDistanceMeters,
@@ -90,9 +72,6 @@ class ShippingService {
 		};
 	}
 
-	/**
-	 * Tính phí ship dựa trên khoảng cách
-	 */
 	calculateShippingFee(distanceKm: number): number {
 		for (const rate of this.shippingRates) {
 			if (distanceKm <= rate.maxDistance) {
@@ -102,9 +81,6 @@ class ShippingService {
 		return this.shippingRates[this.shippingRates.length - 1].fee;
 	}
 
-	/**
-	 * Tính toán shipping đầy đủ
-	 */
 	async calculateShipping(
 		destinationLat: number,
 		destinationLng: number,
@@ -112,8 +88,8 @@ class ShippingService {
 	): Promise<ShippingCalculation> {
 		const route = await this.calculateRoute(destinationLat, destinationLng);
 
-		const distanceKm = route.distance / 1000; // Convert meters to km
-		const estimatedTimeMinutes = Math.ceil(route.time / 1000 / 60); // Convert ms to minutes
+		const distanceKm = route.distance / 1000;
+		const estimatedTimeMinutes = Math.ceil(route.time / 1000 / 60);
 
 		let shippingFee = this.calculateShippingFee(distanceKm);
 		const freeShipping = orderTotal >= this.freeShippingThreshold;
@@ -123,20 +99,15 @@ class ShippingService {
 		}
 
 		return {
-			distance: Math.round(distanceKm * 10) / 10, // Round to 1 decimal
+			distance: Math.round(distanceKm * 10) / 10,
 			estimatedTime: estimatedTimeMinutes,
 			shippingFee,
 			freeShipping,
 		};
 	}
 
-	/**
-	 * Geocode địa chỉ thành tọa độ (sử dụng Nominatim hoặc service khác)
-	 * Tạm thời trả về tọa độ giả định, bạn cần tích hợp geocoding API thực tế
-	 */
 	async geocodeAddress(address: string, district: string, city: string): Promise<{ lat: number; lng: number }> {
 		try {
-			// Sử dụng Nominatim (OpenStreetMap)
 			const fullAddress = `${address}, ${district}, ${city}, Vietnam`;
 			const response = await axios.get("https://nominatim.openstreetmap.org/search", {
 				params: {
@@ -157,18 +128,13 @@ class ShippingService {
 				};
 			}
 
-			// Fallback: Trả về tọa độ mặc định theo thành phố
 			return this.getDefaultCityCoordinates(city);
 		} catch (error) {
 			console.error("Geocoding error:", error);
-			// Fallback to default city coordinates
 			return this.getDefaultCityCoordinates(city);
 		}
 	}
 
-	/**
-	 * Lấy tọa độ mặc định theo tên thành phố
-	 */
 	private getDefaultCityCoordinates(city: string): { lat: number; lng: number } {
 		const cityCoords: Record<string, { lat: number; lng: number }> = {
 			"Hồ Chí Minh": { lat: 10.762622, lng: 106.660172 },
@@ -179,7 +145,6 @@ class ShippingService {
 			"Hải Phòng": { lat: 20.844676, lng: 106.688081 },
 		};
 
-		// Tìm thành phố gần đúng
 		for (const [cityName, coords] of Object.entries(cityCoords)) {
 			if (city.toLowerCase().includes(cityName.toLowerCase())) {
 				return coords;
@@ -189,9 +154,6 @@ class ShippingService {
 		return cityCoords["Hồ Chí Minh"];
 	}
 
-	/**
-	 * Tính phí ship từ địa chỉ text
-	 */
 	async calculateShippingFromAddress(
 		address: string,
 		district: string,

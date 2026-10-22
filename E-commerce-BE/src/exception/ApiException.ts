@@ -1,4 +1,3 @@
-// src/exceptions/ApiException.ts
 import ErrorCode, { ErrorCodeType } from "./ErrorCode";
 
 export class ApiException extends Error {
@@ -13,7 +12,6 @@ export class ApiException extends Error {
 
 		Object.setPrototypeOf(this, ApiException.prototype);
 
-		// Giữ stack trace gốc
 		if (Error.captureStackTrace) {
 			Error.captureStackTrace(this, this.constructor);
 		}

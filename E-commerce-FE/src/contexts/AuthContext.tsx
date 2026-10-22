@@ -37,14 +37,14 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 	const checkAuthStatus = async () => {
 		try {
 			const userData = await userService.getMyProfile();
-			// Get saved role from localStorage
+			
 			const savedRole = localStorage.getItem("userRole");
 			setUser({
 				...userData,
 				role: savedRole || undefined,
 			});
 		} catch (error) {
-			// User not authenticated
+			
 			setUser(null);
 			localStorage.removeItem("userRole");
 		} finally {
@@ -56,18 +56,18 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 		try {
 			const response = await authService.login(credentials);
 			if (response.success) {
-				// Save role to localStorage
+				
 				localStorage.setItem("userRole", response.data.role);
 
-				// Get user profile
+				
 				const userData = await userService.getMyProfile();
-				// Combine profile data with role from login response
+				
 				const user = {
 					...userData,
 					role: response.data.role,
 				};
 				setUser(user);
-				return response; // Return response so LoginPage can access role
+				return response; 
 			}
 		} catch (error) {
 			throw error;
@@ -77,7 +77,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 	const register = async (userData: RegisterRequest) => {
 		try {
 			const response = await authService.register(userData);
-			// Don't set user here, let user login manually after registration
+			
 			return response;
 		} catch (error) {
 			throw error;

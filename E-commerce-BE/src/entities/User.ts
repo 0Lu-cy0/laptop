@@ -1,4 +1,3 @@
-// src/entity/User.ts
 import "reflect-metadata";
 import { Entity, Column, OneToMany, OneToOne } from "typeorm";
 import { AbstractEntity } from "./AbstractEntity";
@@ -19,7 +18,6 @@ export class User extends AbstractEntity {
 	@Column({ type: "varchar", length: 255, unique: true })
 	email!: string;
 
-	// Password hash
 	@Column({ type: "varchar", length: 255 })
 	password!: string;
 
@@ -57,7 +55,6 @@ export class User extends AbstractEntity {
 		uploadedAt: Date;
 	}>;
 
-	// Relations
 	@OneToOne(() => Cart, (cart) => cart.user, { cascade: true })
 	cart!: Cart;
 

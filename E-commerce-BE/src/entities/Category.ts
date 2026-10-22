@@ -6,24 +6,23 @@ import { Product } from "./Product";
 @Entity("categories")
 export class Category extends AbstractEntity {
 	@Column({ type: "varchar", length: 255, unique: true })
-	name!: string; // Gaming, Business, Ultrabook, Workstation
+	name!: string;
 
 	@Column({ type: "varchar", length: 255, unique: true })
-	slug!: string; // gaming-laptops, business-laptops
+	slug!: string;
 
 	@Column({ type: "text", nullable: true })
 	description?: string;
 
 	@Column({ type: "varchar", length: 500, nullable: true })
-	image?: string; // Category image URL
+	image?: string;
 
 	@Column({ type: "boolean", default: true })
 	isActive!: boolean;
 
 	@Column({ type: "int", default: 0 })
-	sortOrder!: number; // Thứ tự hiển thị
+	sortOrder!: number;
 
-	// Relations
 	@OneToMany(() => Product, (product) => product.category)
 	products!: Product[];
 }

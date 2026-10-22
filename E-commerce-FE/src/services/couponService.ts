@@ -40,19 +40,19 @@ export interface CouponSuggestionsRequest {
 }
 
 export const couponService = {
-	// Get all available coupons (public)
+	
 	getAvailableCoupons: async (): Promise<Coupon[]> => {
 		const response = await api.get("/coupons/available");
 		return response.data.data;
 	},
 
-	// Get suggested coupons for order (auth required)
+	
 	getSuggestedCoupons: async (data: CouponSuggestionsRequest): Promise<CouponSuggestion[]> => {
 		const response = await api.post("/coupons/suggestions", data);
 		return response.data.data;
 	},
 
-	// Validate coupon
+	
 	validateCoupon: async (code: string, orderAmount: number): Promise<any> => {
 		const response = await api.get(`/coupons/validate?code=${code}&orderAmount=${orderAmount}`);
 		return response.data.data;

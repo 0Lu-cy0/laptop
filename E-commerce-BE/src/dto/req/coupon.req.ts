@@ -9,8 +9,8 @@ export class CreateCouponReq {
 	minOrderAmount: number;
 	maxDiscountAmount?: number;
 	usageLimit: number;
-	startDate: string; // ISO string format
-	endDate: string; // ISO string format
+	startDate: string;
+	endDate: string;
 	isFirstOrderOnly?: boolean;
 	applicableCategories?: string[];
 	applicableBrands?: string[];
@@ -43,8 +43,8 @@ export class UpdateCouponReq {
 	minOrderAmount?: number;
 	maxDiscountAmount?: number;
 	usageLimit?: number;
-	startDate?: string; // ISO string format
-	endDate?: string; // ISO string format
+	startDate?: string;
+	endDate?: string;
 	isFirstOrderOnly?: boolean;
 	applicableCategories?: string[];
 	applicableBrands?: string[];

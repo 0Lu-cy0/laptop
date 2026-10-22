@@ -6,7 +6,7 @@ interface BuyNowOrderData {
 	quantity: number;
 	paymentMethod: "MOMO" | "COD";
 	notes: string;
-	couponCode?: string; // Optional coupon code
+	couponCode?: string; 
 }
 
 interface BuyNowOrderResponse {
@@ -47,7 +47,7 @@ interface BuyNowOrderResponse {
 }
 
 export const orderService = {
-	// Existing method
+	
 	createOrder: async (orderData: {
 		shippingAddress: string;
 		shippingWard: string;
@@ -105,7 +105,7 @@ export const orderService = {
 		await api.post(`/orders/${orderNumber}/resend-email`);
 	},
 
-	// Admin methods
+	
 	getAllOrders: async (params?: {
 		page?: number;
 		limit?: number;

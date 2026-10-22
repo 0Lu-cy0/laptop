@@ -24,7 +24,6 @@ class BannerServiceImpl {
 	}
 
 	async create(createReq: CreateBannerReq, imageUrl: string): Promise<BannerDetailRes> {
-		// Check if banner with same title already exists
 		const existingBanner = await this.repo.findOne({
 			where: { title: createReq.title },
 		});
@@ -37,7 +36,7 @@ class BannerServiceImpl {
 			title: createReq.title,
 			imageUrl: imageUrl,
 			sortOrder: createReq.sortOrder ?? 0,
-			isActive: createReq.isActive ?? true, // Mặc định true
+			isActive: createReq.isActive ?? true,
 		};
 
 		const banner = this.repo.create(bannerData);
@@ -49,14 +48,11 @@ class BannerServiceImpl {
 		const banner = await this.repo.findOneBy({ id });
 		if (!banner) throw new ApiException(ErrorCode.BANNER_NOT_FOUND, "Banner not found");
 
-		// Helper function để kiểm tra giá trị có thể update
 		const isValidValue = (value: any): boolean => {
 			return value !== undefined && value !== null && value !== "";
 		};
 
-		// Update fields - chỉ update khi có giá trị hợp lệ
 		if (isValidValue(updateReq.title)) {
-			// Check if another banner with same title exists (excluding current banner)
 			const existingBanner = await this.repo.findOne({
 				where: { title: updateReq.title! },
 			});

@@ -17,7 +17,7 @@ import "leaflet/dist/leaflet.css";
 import { storeLocationService, StoreLocation } from "../../services/storeLocationService";
 import { colors, gradients, shadows, transitions } from "../../theme/tokens";
 
-// Fix for default marker icon
+
 import icon from "leaflet/dist/images/marker-icon.png";
 import iconShadow from "leaflet/dist/images/marker-shadow.png";
 
@@ -56,7 +56,6 @@ const Footer: React.FC = () => {
 				overflow: "hidden",
 			}}
 		>
-			{/* Background Elements */}
 			<div
 				style={{
 					position: "absolute",
@@ -73,7 +72,6 @@ const Footer: React.FC = () => {
 			/>
 
 			<div style={{ position: "relative", zIndex: 1 }}>
-				{/* Main Footer Content */}
 				<div
 					style={{
 						maxWidth: "1400px",
@@ -82,7 +80,6 @@ const Footer: React.FC = () => {
 					}}
 				>
 					<Row gutter={[48, 48]}>
-						{/* Brand Section */}
 						<Col xs={24} sm={12} lg={8}>
 							<div style={{ marginBottom: "32px" }}>
 								<div style={{ display: "flex", alignItems: "center", marginBottom: "20px" }}>
@@ -137,7 +134,6 @@ const Footer: React.FC = () => {
 									mang đến trải nghiệm mua sắm tuyệt vời và dịch vụ hậu mãi hoàn hảo.
 								</Text>
 
-								{/* Social Media */}
 								<div style={{ marginBottom: "24px" }}>
 									<Text
 										style={{
@@ -195,7 +191,6 @@ const Footer: React.FC = () => {
 									</Space>
 								</div>
 
-								{/* Newsletter */}
 								<div
 									style={{
 										background: "rgba(255,255,255,0.1)",
@@ -253,7 +248,6 @@ const Footer: React.FC = () => {
 							</div>
 						</Col>
 
-						{/* Quick Links */}
 						<Col xs={24} sm={12} lg={4}>
 							<Title
 								level={4}
@@ -302,7 +296,6 @@ const Footer: React.FC = () => {
 							</div>
 						</Col>
 
-						{/* Support */}
 						<Col xs={24} sm={12} lg={4}>
 							<Title
 								level={4}
@@ -351,7 +344,6 @@ const Footer: React.FC = () => {
 							</div>
 						</Col>
 
-						{/* Contact Info */}
 						<Col xs={24} sm={12} lg={8}>
 							<Title
 								level={4}
@@ -462,7 +454,6 @@ const Footer: React.FC = () => {
 								))}
 							</div>
 
-							{/* Trust Badges */}
 							<div
 								style={{
 									marginTop: "32px",
@@ -508,7 +499,6 @@ const Footer: React.FC = () => {
 						</Col>
 					</Row>
 
-					{/* Map Section */}
 					{storeLocation && (
 						<div style={{ marginTop: "60px" }}>
 							<Title
@@ -605,7 +595,6 @@ const Footer: React.FC = () => {
 					)}
 				</div>
 
-				{/* Bottom Bar */}
 				<div
 					style={{
 						borderTop: "1px solid rgba(255,255,255,0.2)",

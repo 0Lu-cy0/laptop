@@ -37,23 +37,20 @@ export interface CreateOrderData {
 	paymentMethod: PaymentMethod;
 	notes?: string;
 	couponCode?: string;
-	// Optional coordinates for shipping calculation
 	latitude?: number;
 	longitude?: number;
 }
 
-// New interface for "Buy Now" - chỉ cần productId và quantity
 export interface BuyNowOrderData {
 	productId: string;
 	quantity: number;
-	paymentMethod: PaymentMethod; // Bắt buộc: COD hoặc MOMO
+	paymentMethod: PaymentMethod;
 	notes?: string;
 	couponCode?: string;
 }
 
-// Interface for creating order from selected cart items
 export interface CreateOrderFromSelectedItemsData extends CreateOrderData {
-	cartItemIds: string[]; // IDs của các cart items được chọn
+	cartItemIds: string[];
 }
 
 export class OrderService {
@@ -82,7 +79,6 @@ export class OrderService {
 	}
 
 	async createOrder(userId: string, orderData: CreateOrderData) {
-		// Get user's cart
 		const cart = await this.cartRepository.findOne({
 			where: { userId },
 			relations: ["items", "items.product", "items.product.brand", "items.product.category"],
@@ -92,14 +88,12 @@ export class OrderService {
 			throw new ApiException(ErrorCode.CART_EMPTY, "Cart is empty");
 		}
 
-		// Validate stock for all items
 		for (const item of cart.items) {
 			if (item.product.stock < item.quantity) {
 				throw new ApiException(ErrorCode.INSUFFICIENT_STOCK, `Not enough stock for ${item.product.name}`);
 			}
 		}
 
-		// Calculate totals
 		const subtotalAmount = cart.totalAmount;
 		const shippingFee = await this.calculateShippingFeeWithLocation(
 			subtotalAmount,
@@ -111,7 +105,6 @@ export class OrderService {
 		);
 		const taxAmount = this.calculateTax(subtotalAmount);
 
-		// Apply coupon immediately when creating order
 		let discountAmount = 0;
 		let appliedCoupon = null;
 
@@ -140,10 +133,8 @@ export class OrderService {
 		const totalAmount = subtotalAmount + shippingFee + taxAmount - discountAmount;
 		const totalItems = cart.totalItems;
 
-		// Generate order number
 		const orderNumber = await this.generateOrderNumber();
 
-		// Create order
 		const order = this.orderRepository.create({
 			orderNumber,
 			userId,
@@ -162,12 +153,11 @@ export class OrderService {
 			customerName: orderData.customerName,
 			customerEmail: orderData.customerEmail,
 			notes: orderData.notes,
-			couponId: appliedCoupon?.id || null, // Apply coupon immediately
+			couponId: appliedCoupon?.id || null,
 		});
 
 		const savedOrder = await this.orderRepository.save(order);
 
-		// Create order items and update stock
 		for (const cartItem of cart.items) {
 			const orderItem = this.orderItemRepository.create({
 				orderId: savedOrder.id,
@@ -183,7 +173,6 @@ export class OrderService {
 
 			await this.orderItemRepository.save(orderItem);
 
-			// Update product stock and sold count
 			await this.productRepository.update(
 				{ id: cartItem.productId },
 				{
@@ -193,10 +182,8 @@ export class OrderService {
 			);
 		}
 
-		// Clear cart items
 		await this.cartItemRepository.delete({ cartId: cart.id });
 
-		// Update cart totals
 		await this.cartRepository.update(
 			{ id: cart.id },
 			{
@@ -205,7 +192,6 @@ export class OrderService {
 			},
 		);
 
-		// Send notification for order creation
 		try {
 			await notificationService.createOrderNotification(
 				userId,
@@ -213,11 +199,9 @@ export class OrderService {
 				NotificationType.ORDER_CREATED,
 			);
 		} catch (error) {
-			// Log error but don't fail the order creation
 			console.error("Failed to send order notification:", error);
 		}
 
-		// Send order confirmation email
 		try {
 			const user = await this.userRepository.findOne({ where: { id: userId } });
 			if (user && user.email) {
@@ -237,22 +221,18 @@ export class OrderService {
 
 				await emailService.sendOrderConfirmation(user.email, emailOrderData);
 
-				// Update email sent status
 				await this.orderRepository.update(
 					{ id: savedOrder.id },
 					{ emailSent: true, emailSentAt: new Date() },
 				);
 			}
 		} catch (error) {
-			// Log error but don't fail the order creation
 			console.error("Failed to send order confirmation email:", error);
 		}
 
-		// Don't create payment immediately for MoMo - let frontend handle it separately
-		// Return order info for frontend to create payment URL when ready
 		return {
 			order: await this.getOrderById(savedOrder.id),
-			paymentUrl: null, // Frontend will call payment API separately
+			paymentUrl: null,
 			message:
 				orderData.paymentMethod === PaymentMethod.MOMO
 					? "Order created successfully. Use payment API to get MoMo payment URL."
@@ -260,11 +240,9 @@ export class OrderService {
 		};
 	}
 
-	// Method "Mua Ngay" - theo flow đơn giản của user
 	async buyNow(userId: string, buyNowData: BuyNowOrderData) {
 		const { productId, quantity, paymentMethod, notes, couponCode } = buyNowData;
 
-		// Validate paymentMethod bắt buộc
 		if (!paymentMethod || (paymentMethod !== PaymentMethod.COD && paymentMethod !== PaymentMethod.MOMO)) {
 			throw new ApiException(
 				ErrorCode.BAD_REQUEST,
@@ -272,10 +250,8 @@ export class OrderService {
 			);
 		}
 
-		// 1. Lấy địa chỉ mặc định
 		const defaultAddress = await this.getUserDefaultAddress(userId);
 
-		// 2. Lấy thông tin sản phẩm
 		const product = await this.productRepository.findOne({
 			where: { id: productId },
 			relations: ["brand", "category"],
@@ -285,12 +261,10 @@ export class OrderService {
 			throw new ApiException(ErrorCode.NOT_FOUND, "Product not found");
 		}
 
-		// 3. Kiểm tra stock
 		if (product.stock < quantity) {
 			throw new ApiException(ErrorCode.INSUFFICIENT_STOCK, `Chỉ còn ${product.stock} sản phẩm`);
 		}
 
-		// 4. Tính toán giá
 		const subtotalAmount = product.price * quantity;
 		const shippingFee = await this.calculateShippingFeeWithLocation(
 			subtotalAmount,
@@ -302,7 +276,6 @@ export class OrderService {
 		);
 		const taxAmount = this.calculateTax(subtotalAmount);
 
-		// 5. Apply coupon nếu có
 		let discountAmount = 0;
 		let appliedCoupon = null;
 
@@ -321,7 +294,6 @@ export class OrderService {
 				discountAmount = couponValidation.discount || 0;
 				appliedCoupon = couponValidation.coupon;
 				await this.couponService.reserveCouponUsage(couponCode, userId);
-				console.log(`🎯 Coupon ${couponCode} reserved for Buy Now order, discount: ${discountAmount}`);
 			} else {
 				throw new ApiException(ErrorCode.BAD_REQUEST, `Invalid coupon: ${couponValidation.reason}`);
 			}
@@ -329,10 +301,8 @@ export class OrderService {
 
 		const totalAmount = subtotalAmount + shippingFee + taxAmount - discountAmount;
 
-		// 6. Generate order number
 		const orderNumber = await this.generateOrderNumber();
 
-		// 7. Create order với địa chỉ mặc định
 		const order = this.orderRepository.create({
 			orderNumber,
 			userId,
@@ -343,7 +313,6 @@ export class OrderService {
 			totalAmount,
 			totalItems: quantity,
 			paymentMethod,
-			// Sử dụng địa chỉ mặc định
 			shippingAddress: defaultAddress.streetAddress,
 			shippingWard: defaultAddress.ward,
 			shippingDistrict: defaultAddress.district,
@@ -356,7 +325,6 @@ export class OrderService {
 
 		const savedOrder = await this.orderRepository.save(order);
 
-		// 8. Create order item
 		const orderItem = this.orderItemRepository.create({
 			orderId: savedOrder.id,
 			productId: product.id,
@@ -371,7 +339,6 @@ export class OrderService {
 
 		await this.orderItemRepository.save(orderItem);
 
-		// 9. Update product stock và sold count
 		await this.productRepository.update(
 			{ id: productId },
 			{
@@ -380,7 +347,6 @@ export class OrderService {
 			},
 		);
 
-		// 10. Send notification
 		try {
 			await notificationService.createOrderNotification(
 				userId,
@@ -391,7 +357,6 @@ export class OrderService {
 			console.error("Failed to send buyNow order notification:", error);
 		}
 
-		// 11. Send order confirmation email NGAY (cho cả COD và MOMO)
 		try {
 			const user = await this.userRepository.findOne({ where: { id: userId } });
 			if (user && user.email) {
@@ -410,7 +375,6 @@ export class OrderService {
 
 				await emailService.sendOrderConfirmation(user.email, emailOrderData);
 
-				// Update email sent status
 				await this.orderRepository.update(
 					{ id: savedOrder.id },
 					{ emailSent: true, emailSentAt: new Date() },
@@ -420,29 +384,23 @@ export class OrderService {
 			console.error("Failed to send buyNow order confirmation email:", error);
 		}
 
-		// 12. Xử lý theo payment method
 		if (paymentMethod === PaymentMethod.COD) {
-			// COD: Order confirmed ngay, không cần payment URL
 			savedOrder.status = OrderStatus.CONFIRMED;
-			savedOrder.paymentStatus = CommonPaymentStatus.PENDING; // Sẽ complete khi giao hàng
+			savedOrder.paymentStatus = CommonPaymentStatus.PENDING;
 			savedOrder.confirmedAt = new Date();
 			await this.orderRepository.save(savedOrder);
 
-			// Trả về response theo format mong muốn
 			return OrderRes.formatBuyNowResponse(savedOrder, product);
 		} else if (paymentMethod === PaymentMethod.MOMO) {
-			// MOMO: Tạo payment URL ngay
 			try {
 				const paymentUrl = await this.createMoMoPayment(savedOrder);
 
-				// Trả về response với paymentUrl cho MOMO
 				const response = OrderRes.formatBuyNowResponse(savedOrder, product);
 				return {
 					...response,
 					paymentUrl,
 				};
 			} catch (error) {
-				// Nếu tạo MoMo URL failed, vẫn return order
 				console.error("Failed to create MoMo payment URL:", error);
 				const response = OrderRes.formatBuyNowResponse(savedOrder, product);
 				return {
@@ -452,11 +410,9 @@ export class OrderService {
 			}
 		}
 
-		// Default return
 		return OrderRes.formatBuyNowResponse(savedOrder, product);
 	}
 
-	// Đặt đơn từ các sản phẩm được chọn trong giỏ hàng
 	async createOrderFromSelectedItems(userId: string, orderData: CreateOrderFromSelectedItemsData) {
 		const { cartItemIds, ...shippingData } = orderData;
 
@@ -464,7 +420,6 @@ export class OrderService {
 			throw new ApiException(ErrorCode.BAD_REQUEST, "Cart item IDs are required");
 		}
 
-		// Get user's cart
 		const cart = await this.cartRepository.findOne({
 			where: { userId },
 			relations: ["items", "items.product", "items.product.brand", "items.product.category"],
@@ -474,7 +429,6 @@ export class OrderService {
 			throw new ApiException(ErrorCode.CART_EMPTY, "Cart is empty");
 		}
 
-		// Filter selected cart items
 		const selectedItems = cart.items.filter((item) => cartItemIds.includes(item.id));
 
 		if (selectedItems.length === 0) {
@@ -485,14 +439,12 @@ export class OrderService {
 			throw new ApiException(ErrorCode.BAD_REQUEST, "Some cart item IDs are invalid or not found");
 		}
 
-		// Validate stock for selected items
 		for (const item of selectedItems) {
 			if (item.product.stock < item.quantity) {
 				throw new ApiException(ErrorCode.INSUFFICIENT_STOCK, `Not enough stock for ${item.product.name}`);
 			}
 		}
 
-		// Calculate totals from selected items only
 		const subtotalAmount = selectedItems.reduce((sum, item) => {
 			return this.roundToTwo(this.toNumber(sum) + this.toNumber(item.totalPrice));
 		}, 0);
@@ -506,12 +458,10 @@ export class OrderService {
 		);
 		const taxAmount = this.calculateTax(subtotalAmount);
 
-		// Apply coupon
 		let discountAmount = 0;
 		let appliedCoupon = null;
 
 		if (orderData.couponCode) {
-			console.log("🎟️ Validating coupon:", orderData.couponCode);
 			const couponValidation = await this.couponService.validateCoupon(
 				orderData.couponCode,
 				userId,
@@ -525,40 +475,23 @@ export class OrderService {
 				})),
 			);
 
-			console.log("🎟️ Coupon validation result:", {
-				valid: couponValidation.valid,
-				discount: couponValidation.discount,
-				reason: couponValidation.reason,
-			});
 
 			if (couponValidation.valid && couponValidation.coupon) {
 				discountAmount = couponValidation.discount || 0;
 				appliedCoupon = couponValidation.coupon;
-				console.log("✅ Coupon applied! Discount:", discountAmount);
 				await this.couponService.reserveCouponUsage(orderData.couponCode, userId);
 			} else {
 				throw new ApiException(ErrorCode.BAD_REQUEST, `Invalid coupon: ${couponValidation.reason}`);
 			}
 		} else {
-			console.log("⚠️ No coupon code provided in order data");
 		}
 
 		const totalAmount = subtotalAmount + shippingFee + taxAmount - discountAmount;
 		const totalItems = selectedItems.reduce((sum, item) => sum + item.quantity, 0);
 
-		console.log("💵 Order calculation breakdown:", {
-			subtotalAmount,
-			shippingFee,
-			taxAmount,
-			discountAmount,
-			totalAmount,
-			formula: `${subtotalAmount} + ${shippingFee} + ${taxAmount} - ${discountAmount} = ${totalAmount}`,
-		});
 
-		// Generate order number
 		const orderNumber = await this.generateOrderNumber();
 
-		// Create order
 		const order = this.orderRepository.create({
 			orderNumber,
 			userId,
@@ -582,7 +515,6 @@ export class OrderService {
 
 		const savedOrder = await this.orderRepository.save(order);
 
-		// Create order items from selected cart items
 		for (const cartItem of selectedItems) {
 			const orderItem = this.orderItemRepository.create({
 				orderId: savedOrder.id,
@@ -598,7 +530,6 @@ export class OrderService {
 
 			await this.orderItemRepository.save(orderItem);
 
-			// Update product stock
 			await this.productRepository.update(
 				{ id: cartItem.productId },
 				{
@@ -607,14 +538,11 @@ export class OrderService {
 				},
 			);
 
-			// Remove selected items from cart
 			await this.cartItemRepository.remove(cartItem);
 		}
 
-		// Update cart totals
 		await this.updateCartTotals(cart.id);
 
-		// Send notification
 		try {
 			await notificationService.createOrderNotification(
 				userId,
@@ -625,7 +553,6 @@ export class OrderService {
 			console.error("Failed to send order notification:", error);
 		}
 
-		// Send email
 		try {
 			const user = await this.userRepository.findOne({ where: { id: userId } });
 			if (user && user.email) {
@@ -655,9 +582,7 @@ export class OrderService {
 			console.error("Failed to send order confirmation email:", error);
 		}
 
-		// Handle payment method
 		if (orderData.paymentMethod === PaymentMethod.COD) {
-			// COD: Confirm order immediately
 			savedOrder.status = OrderStatus.CONFIRMED;
 			savedOrder.paymentStatus = CommonPaymentStatus.PENDING;
 			savedOrder.confirmedAt = new Date();
@@ -668,7 +593,6 @@ export class OrderService {
 				paymentUrl: null,
 			};
 		} else if (orderData.paymentMethod === PaymentMethod.MOMO) {
-			// MOMO: Create payment URL
 			try {
 				const paymentUrl = await this.createMoMoPayment(savedOrder);
 
@@ -692,7 +616,6 @@ export class OrderService {
 		};
 	}
 
-	// Helper methods
 	private roundToTwo(num: number): number {
 		return parseFloat(num.toFixed(2));
 	}
@@ -770,7 +693,6 @@ export class OrderService {
 			.leftJoinAndSelect("items.product", "product")
 			.orderBy("order.createdAt", "DESC");
 
-		// Only filter by userId if provided (for user endpoints, not admin)
 		if (userId) {
 			queryBuilder.where("order.userId = :userId", { userId });
 		}
@@ -779,7 +701,6 @@ export class OrderService {
 			queryBuilder.andWhere("order.status = :status", { status });
 		}
 
-		// Pagination
 		const skip = (page - 1) * limit;
 		queryBuilder.skip(skip).take(limit);
 
@@ -805,7 +726,6 @@ export class OrderService {
 
 		const updateData: Partial<Order> = { status };
 
-		// Set timestamp based on status
 		const now = new Date();
 		switch (status) {
 			case OrderStatus.CONFIRMED:
@@ -819,7 +739,6 @@ export class OrderService {
 				break;
 			case OrderStatus.CANCELLED:
 				updateData.cancelledAt = now;
-				// Restore stock if cancelled
 				await this.restoreOrderStock(orderId);
 				break;
 		}
@@ -851,7 +770,6 @@ export class OrderService {
 			throw new ApiException(ErrorCode.ORDER_NOT_FOUND, "Order not found");
 		}
 
-		// Chỉ cho phép cancel khi order đang PENDING hoặc CONFIRMED
 		if (order.status !== OrderStatus.PENDING && order.status !== OrderStatus.CONFIRMED) {
 			throw new ApiException(
 				ErrorCode.ORDER_CANNOT_CANCEL,
@@ -859,24 +777,18 @@ export class OrderService {
 			);
 		}
 
-		// Nếu đã thanh toán online, cần refund
 		if (order.paymentStatus === CommonPaymentStatus.COMPLETED && order.paymentMethod === PaymentMethod.MOMO) {
-			// TODO: Implement refund logic
 			order.paymentStatus = CommonPaymentStatus.REFUNDED;
-			console.log(`⚠️ Order ${order.orderNumber} requires refund processing`);
 		}
 
-		// Update order status
 		order.status = OrderStatus.CANCELLED;
 		order.cancelledAt = new Date();
 		order.cancelReason = reason || "Cancelled by customer";
 
 		await this.orderRepository.save(order);
 
-		// Restore stock
 		await this.restoreOrderStock(orderId);
 
-		// Send notification
 		try {
 			await notificationService.createOrderNotification(
 				userId,
@@ -914,7 +826,6 @@ export class OrderService {
 			throw new ApiException(ErrorCode.ORDER_NOT_FOUND, "Order not found");
 		}
 
-		// Chỉ cho phép update địa chỉ khi order đang PENDING hoặc CONFIRMED
 		if (order.status !== OrderStatus.PENDING && order.status !== OrderStatus.CONFIRMED) {
 			throw new ApiException(
 				ErrorCode.BAD_REQUEST,
@@ -922,7 +833,6 @@ export class OrderService {
 			);
 		}
 
-		// Update shipping information
 		await this.orderRepository.update(
 			{ id: orderId },
 			{
@@ -942,7 +852,6 @@ export class OrderService {
 		};
 	}
 
-	// Admin cancel order - có thể cancel bất kỳ trạng thái nào trừ DELIVERED
 	async adminCancelOrder(orderId: string, reason: string) {
 		const order = await this.orderRepository.findOne({
 			where: { id: orderId },
@@ -953,7 +862,6 @@ export class OrderService {
 			throw new ApiException(ErrorCode.ORDER_NOT_FOUND, "Order not found");
 		}
 
-		// Admin không thể cancel đơn đã DELIVERED
 		if (order.status === OrderStatus.DELIVERED) {
 			throw new ApiException(
 				ErrorCode.ORDER_CANNOT_CANCEL,
@@ -961,19 +869,14 @@ export class OrderService {
 			);
 		}
 
-		// Nếu đang CANCELLED rồi thì không làm gì
 		if (order.status === OrderStatus.CANCELLED) {
 			throw new ApiException(ErrorCode.BAD_REQUEST, "Order is already cancelled");
 		}
 
-		// Nếu đã thanh toán online, cần refund
 		if (order.paymentStatus === CommonPaymentStatus.COMPLETED && order.paymentMethod === PaymentMethod.MOMO) {
-			// TODO: Implement refund logic
 			order.paymentStatus = CommonPaymentStatus.REFUNDED;
-			console.log(`⚠️ Order ${order.orderNumber} requires refund processing`);
 		}
 
-		// Update order status
 		order.status = OrderStatus.CANCELLED;
 		order.cancelledAt = new Date();
 		order.cancelReason = reason;
@@ -981,10 +884,8 @@ export class OrderService {
 
 		await this.orderRepository.save(order);
 
-		// Restore stock
 		await this.restoreOrderStock(orderId);
 
-		// Send notification to customer
 		try {
 			await notificationService.createOrderNotification(
 				order.userId,
@@ -992,7 +893,6 @@ export class OrderService {
 				NotificationType.ORDER_CANCELLED,
 			);
 
-			// Send email notification
 			if (order.user?.email) {
 				await emailService.sendOrderCancellationEmail(order.user.email, {
 					orderNumber: order.orderNumber,
@@ -1011,18 +911,15 @@ export class OrderService {
 		};
 	}
 
-	// Handle MoMo payment callback
 	async handleMoMoCallback(callbackData: any) {
 		const { orderId, resultCode, message, transId } = callbackData;
 
 		try {
-			// Verify MoMo signature first
 			const isValidSignature = this.momoService.verifySignature(callbackData);
 			if (!isValidSignature) {
 				throw new ApiException(ErrorCode.INVALID_SIGNATURE, "Invalid MoMo signature");
 			}
 
-			// Find order by MoMo orderId (should be our orderNumber)
 			const order = await this.orderRepository.findOne({
 				where: { orderNumber: orderId },
 				relations: ["coupon"],
@@ -1033,28 +930,20 @@ export class OrderService {
 			}
 
 			if (resultCode === 0 || resultCode === "0") {
-				// Payment successful - cập nhật cả paymentStatus và status
 				order.paymentStatus = CommonPaymentStatus.COMPLETED;
 				order.paymentTransactionId = transId;
-				order.status = OrderStatus.CONFIRMED; // Tự động confirm sau khi thanh toán thành công
-				order.confirmedAt = new Date(); // Set thời gian confirm
+				order.status = OrderStatus.CONFIRMED;
+				order.confirmedAt = new Date();
 
-				// Finalize coupon usage if already applied during order creation
 				if (order.couponId) {
 					try {
 						await this.couponService.applyCouponUsage(order.couponId, order.userId, order.id);
-						console.log(`🎯 Coupon usage finalized for order ${order.orderNumber}`);
 					} catch (error) {
 						console.error("Coupon finalization error:", error);
 					}
 				}
 
 				const savedOrder = await this.orderRepository.save(order);
-				console.log(`✅ MoMo callback success for order ${order.orderNumber}:`, {
-					status: savedOrder.status, // CONFIRMED
-					paymentStatus: savedOrder.paymentStatus, // COMPLETED
-					transactionId: savedOrder.paymentTransactionId,
-				});
 
 				return {
 					success: true,
@@ -1062,34 +951,22 @@ export class OrderService {
 					order: this.formatOrder(savedOrder),
 				};
 			} else {
-				// Payment failed
 				order.paymentStatus = CommonPaymentStatus.FAILED;
 				order.status = OrderStatus.CANCELLED;
 				order.cancelledAt = new Date();
 				order.cancelReason = `Payment failed: ${message} (resultCode: ${resultCode})`;
 
-				// Release reserved coupon since payment failed
 				if (order.couponId) {
 					try {
 						await this.couponService.releaseReservedCoupon(order.couponId);
 						order.couponId = null;
-						console.log(
-							`🎯 Coupon reservation released due to payment failure for order ${order.orderNumber}`,
-						);
 					} catch (error) {
 						console.error("Coupon release error:", error);
 					}
 				}
 
 				const savedOrder = await this.orderRepository.save(order);
-				console.log(`❌ MoMo callback failed for order ${order.orderNumber}:`, {
-					status: savedOrder.status,
-					paymentStatus: savedOrder.paymentStatus,
-					resultCode,
-					message,
-				});
 
-				// Restore stock since order is cancelled
 				await this.restoreOrderStock(order.id);
 
 				return {
@@ -1105,7 +982,6 @@ export class OrderService {
 	}
 
 	async createMoMoPaymentForOrder(orderNumber: string, userId?: string) {
-		// Get raw Order entity
 		const queryBuilder = this.orderRepository
 			.createQueryBuilder("order")
 			.where("order.orderNumber = :orderNumber", { orderNumber });
@@ -1120,11 +996,7 @@ export class OrderService {
 			throw new ApiException(ErrorCode.ORDER_NOT_FOUND, "Order not found");
 		}
 
-		console.log(
-			`🔍 Order ${orderNumber} current status: ${order.status}, payment method: ${order.paymentMethod}`,
-		);
 
-		// Check if order is eligible for payment (PENDING status)
 		if (order.status !== OrderStatus.PENDING) {
 			console.error(`❌ Order ${orderNumber} not eligible - Status: ${order.status}`);
 			throw new ApiException(
@@ -1133,7 +1005,6 @@ export class OrderService {
 			);
 		}
 
-		// Check if payment method is MoMo
 		if (order.paymentMethod !== PaymentMethod.MOMO) {
 			throw new ApiException(
 				ErrorCode.BAD_REQUEST,
@@ -1144,15 +1015,13 @@ export class OrderService {
 		try {
 			const paymentUrl = await this.createMoMoPayment(order);
 
-			// Chỉ trả về payment URL, không cập nhật trạng thái đơn hàng ngay
-			console.log(`✅ MoMo payment URL created successfully: ${paymentUrl}`);
 
 			return {
 				orderNumber: order.orderNumber,
 				orderId: order.id,
 				paymentUrl,
 				amount: order.totalAmount,
-				status: order.status, // Vẫn giữ PENDING
+				status: order.status,
 				message: "Payment URL created successfully. Complete payment to confirm order.",
 			};
 		} catch (error) {
@@ -1162,19 +1031,16 @@ export class OrderService {
 
 	private async generateOrderNumber(): Promise<string> {
 		const now = new Date();
-		const dateStr = now.toISOString().slice(0, 10).replace(/-/g, ""); // YYYYMMDD
-		const timeStr = now.getTime().toString().slice(-6); // 6 chữ số cuối của timestamp
+		const dateStr = now.toISOString().slice(0, 10).replace(/-/g, "");
+		const timeStr = now.getTime().toString().slice(-6);
 
-		// Format: ORD + YYYYMMDD + 6 digits timestamp = ORD20251113123456
 		const orderNumber = `ORD${dateStr}${timeStr}`;
 
-		// Extra safety check - nếu vẫn duplicate thì thêm random
 		const exists = await this.orderRepository.findOne({
 			where: { orderNumber },
 		});
 
 		if (exists) {
-			// Thêm 3 số random nếu vẫn trùng (rất hiếm)
 			const random = Math.floor(Math.random() * 1000)
 				.toString()
 				.padStart(3, "0");
@@ -1193,41 +1059,32 @@ export class OrderService {
 		city?: string,
 	): Promise<number> {
 		try {
-			// Nếu có tọa độ, tính shipping fee theo khoảng cách
 			if (latitude && longitude) {
 				const shippingCalc = await shippingService.calculateShipping(latitude, longitude, amount);
 				return shippingCalc.shippingFee;
 			}
 
-			// Nếu có địa chỉ đầy đủ, geocode rồi tính
 			if (address && district && city) {
 				const coords = await shippingService.geocodeAddress(address, district, city);
 				const shippingCalc = await shippingService.calculateShipping(coords.lat, coords.lng, amount);
 				return shippingCalc.shippingFee;
 			}
 
-			// Fallback: Tính theo logic cũ
-			if (amount >= 20000000) return 0; // Free ship khi đơn > 20tr
-			return 50000; // Standard fee
+			if (amount >= 20000000) return 0;
+			return 50000;
 		} catch (error) {
 			console.error("Shipping calculation error:", error);
-			// Fallback nếu lỗi
 			return amount >= 20000000 ? 0 : 50000;
 		}
 	}
 
 	private calculateShippingFee(amount: number): number {
-		// Deprecated: Use calculateShippingFeeWithLocation instead
-		// Fallback: Tính theo logic cũ
 		if (amount >= 20000000) return 0;
 		return 50000;
 	}
 
 	private calculateTax(amount: number): number {
-		// VAT disabled - no tax applied
 		return 0;
-		// If you need to enable VAT later, uncomment below:
-		// return Math.round(amount * 0.1);
 	}
 
 	private async restoreOrderStock(orderId: string) {
@@ -1312,7 +1169,6 @@ export class OrderService {
 		};
 	}
 
-	// Lấy địa chỉ mặc định của user
 	async getUserDefaultAddress(userId: string): Promise<Address> {
 		const defaultAddress = await this.addressRepository.findOne({
 			where: { userId, isDefault: true },
@@ -1328,9 +1184,7 @@ export class OrderService {
 		return defaultAddress;
 	}
 
-	// Method để confirm payment success từ MoMo return URL
 	async confirmPaymentFromReturn(orderNumber: string, resultCode: string, userId?: string) {
-		console.log(`🔄 Confirming payment from return URL for order: ${orderNumber}, resultCode: ${resultCode}`);
 
 		const order = await this.orderRepository.findOne({
 			where: { orderNumber },
@@ -1345,7 +1199,6 @@ export class OrderService {
 			throw new ApiException(ErrorCode.FORBIDDEN, "Access denied");
 		}
 
-		// Chỉ cập nhật nếu order đang PENDING hoặc paymentStatus chưa COMPLETED
 		if (order.status !== OrderStatus.PENDING && order.paymentStatus === CommonPaymentStatus.COMPLETED) {
 			return {
 				orderNumber: order.orderNumber,
@@ -1356,34 +1209,23 @@ export class OrderService {
 		}
 
 		if (resultCode === "0" || parseInt(resultCode) === 0) {
-			// Payment successful - chỉ cập nhật paymentStatus, giữ status = PENDING
 			const updateData: Partial<Order> = {
 				paymentStatus: CommonPaymentStatus.COMPLETED,
 				paymentTransactionId: order.paymentTransactionId || `MOMO_RETURN_${Date.now()}`,
-				// Không set status = CONFIRMED và confirmedAt ở đây
-				// Status sẽ được admin xác nhận sau khi kiểm tra đơn hàng
 			};
 
-			// Finalize coupon usage
 			if (order.couponId) {
 				try {
 					await this.couponService.applyCouponUsage(order.couponId, order.userId, order.id);
-					console.log(`🎯 Coupon usage finalized for order ${order.orderNumber}`);
 				} catch (error) {
 					console.error("Coupon finalization error:", error);
 				}
 			}
 
-			// Cập nhật order với save() để trigger hooks
 			Object.assign(order, updateData);
 			const savedOrder = await this.orderRepository.save(order);
 
-			console.log(`✅ Order ${orderNumber} payment confirmed:`, {
-				status: savedOrder.status, // Vẫn là PENDING
-				paymentStatus: savedOrder.paymentStatus, // COMPLETED
-			});
 
-			// Send payment success notification (không gửi ORDER_CONFIRMED vì status vẫn là PENDING)
 			try {
 				await notificationService.createPaymentNotification(
 					order.userId,
@@ -1391,19 +1233,17 @@ export class OrderService {
 					true,
 					order.totalAmount,
 				);
-				// Không gửi ORDER_CONFIRMED notification vì đơn hàng vẫn đang PENDING
 			} catch (error) {
 				console.error("Failed to send payment success notification:", error);
 			}
 
 			return {
 				orderNumber: savedOrder.orderNumber,
-				status: savedOrder.status, // PENDING
-				paymentStatus: savedOrder.paymentStatus, // COMPLETED
+				status: savedOrder.status,
+				paymentStatus: savedOrder.paymentStatus,
 				message: "Payment completed successfully. Order is pending confirmation.",
 			};
 		} else {
-			// Payment failed
 			const updateData: Partial<Order> = {
 				status: OrderStatus.CANCELLED,
 				paymentStatus: CommonPaymentStatus.FAILED,
@@ -1411,7 +1251,6 @@ export class OrderService {
 				cancelReason: `Payment failed from return URL: resultCode ${resultCode}`,
 			};
 
-			// Release coupon reservation
 			if (order.couponId) {
 				try {
 					await this.couponService.releaseReservedCoupon(order.couponId);
@@ -1425,13 +1264,7 @@ export class OrderService {
 			const savedOrder = await this.orderRepository.save(order);
 			await this.restoreOrderStock(order.id);
 
-			console.log(`❌ Order ${orderNumber} payment failed:`, {
-				status: savedOrder.status,
-				paymentStatus: savedOrder.paymentStatus,
-				cancelReason: savedOrder.cancelReason,
-			});
 
-			// Send payment failed notification
 			try {
 				await notificationService.createPaymentNotification(order.userId, order.orderNumber, false);
 			} catch (error) {
@@ -1447,7 +1280,6 @@ export class OrderService {
 		}
 	}
 
-	// Resend order confirmation email
 	async resendOrderConfirmationEmail(
 		orderNumber: string,
 		userId?: string,
@@ -1466,7 +1298,6 @@ export class OrderService {
 		}
 
 		try {
-			// Get coupon info if exists
 			let couponCode = undefined;
 			if (order.couponId) {
 				const coupon = await this.couponRepository.findOne({ where: { id: order.couponId } });
@@ -1489,7 +1320,6 @@ export class OrderService {
 
 			await emailService.sendOrderConfirmation(order.user.email, emailOrderData);
 
-			// Update email sent status
 			await this.orderRepository.update({ id: order.id }, { emailSent: true, emailSentAt: new Date() });
 
 			return {
@@ -1505,7 +1335,6 @@ export class OrderService {
 		}
 	}
 
-	// Helper method to check if order can be confirmed (for COD orders)
 	async canConfirmCODOrder(orderNumber: string, userId?: string): Promise<boolean> {
 		const order = await this.orderRepository.findOne({
 			where: { orderNumber, ...(userId && { userId }) },
@@ -1520,7 +1349,6 @@ export class OrderService {
 		);
 	}
 
-	// Method to confirm COD order (when delivered)
 	async confirmCODOrder(orderNumber: string, userId?: string): Promise<any> {
 		const order = await this.orderRepository.findOne({
 			where: { orderNumber, ...(userId && { userId }) },
@@ -1538,7 +1366,6 @@ export class OrderService {
 			throw new ApiException(ErrorCode.BAD_REQUEST, `Order is already ${order.status.toLowerCase()}`);
 		}
 
-		// Update order status to confirmed and payment status to completed
 		order.status = OrderStatus.CONFIRMED;
 		order.paymentStatus = CommonPaymentStatus.COMPLETED;
 		order.confirmedAt = new Date();
@@ -1546,7 +1373,6 @@ export class OrderService {
 
 		await this.orderRepository.save(order);
 
-		// Send notifications
 		try {
 			await notificationService.createOrderNotification(
 				order.userId,
@@ -1571,21 +1397,10 @@ export class OrderService {
 		};
 	}
 
-	// Helper method để tạo MoMo payment cho buyNow
 	private async createMoMoPayment(order: Order): Promise<string> {
 		try {
-			// MoMo requires integer amount (VND doesn't have decimals)
 			const amount = Math.round(order.totalAmount);
 
-			console.log("💰 MoMo Payment Details:", {
-				orderNumber: order.orderNumber,
-				subtotal: order.subtotalAmount,
-				shipping: order.shippingFee,
-				tax: order.taxAmount,
-				discount: order.discountAmount,
-				totalBeforeRound: order.totalAmount,
-				totalAfterRound: amount,
-			});
 
 			const result = await this.momoService.createPayment({
 				orderId: order.orderNumber,
@@ -1596,7 +1411,6 @@ export class OrderService {
 			});
 
 			if (result.resultCode === 0) {
-				// Update order với MoMo transaction info
 				order.paymentTransactionId = result.orderId;
 				await this.orderRepository.save(order);
 

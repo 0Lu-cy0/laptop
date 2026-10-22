@@ -29,7 +29,7 @@ const BuyNowCartPage: React.FC = () => {
 	}
 
 	const handleSuccess = () => {
-		// Sau khi đặt hàng thành công, có thể chuyển về trang chủ hoặc đơn hàng
+		
 		navigate("/orders");
 	};
 

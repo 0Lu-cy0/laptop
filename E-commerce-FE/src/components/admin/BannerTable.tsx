@@ -88,7 +88,7 @@ const BannerTable: React.FC = () => {
 		if (file) {
 			setSelectedFile(file);
 
-			// Create preview
+			
 			const reader = new FileReader();
 			reader.onload = (e) => {
 				setPreviewImage(e.target?.result as string);
@@ -213,7 +213,6 @@ const BannerTable: React.FC = () => {
 				</Table>
 			</TableContainer>
 
-			{/* Add/Edit Dialog */}
 			<Dialog open={openDialog} onClose={handleCloseDialog} maxWidth="sm" fullWidth>
 				<DialogTitle>{editingBanner ? "Chỉnh sửa Banner" : "Thêm Banner mới"}</DialogTitle>
 				<DialogContent sx={{ pt: 2 }}>

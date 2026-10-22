@@ -15,13 +15,10 @@ import reviewRoutes from "./review.routes";
 
 const router = express.Router();
 
-// Auth routes
 router.use("/auth/v1", AuthRouter);
 
-// User management
 router.use("/users", Users);
 
-// E-commerce routes
 router.use("/products", productRoutes);
 router.use("/categories", categoryRoutes);
 router.use("/brands", brandRoutes);

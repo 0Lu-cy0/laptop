@@ -4,10 +4,6 @@ import { ApiException } from "../exception/ApiException";
 import ErrorCode from "../exception/ErrorCode";
 
 export class ShippingController {
-	/**
-	 * POST /api/shipping/calculate
-	 * Tính phí ship và khoảng cách trước khi đặt hàng
-	 */
 	async calculateShipping(req: Request, res: Response) {
 		try {
 			const { address, district, city, orderTotal } = req.body;

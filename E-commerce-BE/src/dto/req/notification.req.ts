@@ -34,6 +34,6 @@ export class SendBulkNotificationDto {
 	data?: any;
 	actionUrl?: string;
 	imageUrl?: string;
-	userIds?: string[]; // Specific users, if empty = all users
+	userIds?: string[];
 	expiresAt?: string;
 }

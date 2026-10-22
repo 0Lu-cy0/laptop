@@ -47,7 +47,6 @@ export class PaymentService {
 
 		const payment = await this.paymentRepository.findOne({ where: { orderId: order.id } });
 		if (!payment) {
-			// create a payment record if missing
 			return await this.createPaymentRecord(
 				order.id,
 				order.totalAmount,
@@ -59,7 +58,6 @@ export class PaymentService {
 		payment.paymentStatus = status;
 		await this.paymentRepository.save(payment);
 
-		// Also persist transaction id on order if provided
 		if (transactionId) {
 			order.paymentTransactionId = transactionId;
 			await this.orderRepository.save(order);
@@ -68,7 +66,6 @@ export class PaymentService {
 		return payment;
 	}
 
-	// ====== ADMIN METHODS ======
 
 	async getAllPayments(filters: {
 		page: number;
@@ -82,17 +79,14 @@ export class PaymentService {
 			.createQueryBuilder("payment")
 			.leftJoinAndSelect("payment.order", "order");
 
-		// Filter by status
 		if (filters.status) {
 			query.andWhere("payment.paymentStatus = :status", { status: filters.status });
 		}
 
-		// Filter by payment method
 		if (filters.method) {
 			query.andWhere("payment.paymentMethod = :method", { method: filters.method });
 		}
 
-		// Filter by date range
 		if (filters.startDate) {
 			query.andWhere("payment.createdAt >= :startDate", { startDate: filters.startDate });
 		}
@@ -103,7 +97,6 @@ export class PaymentService {
 			query.andWhere("payment.createdAt <= :endDate", { endDate: endOfDay });
 		}
 
-		// Pagination
 		const skip = (filters.page - 1) * filters.limit;
 		query.skip(skip).take(filters.limit);
 		query.orderBy("payment.createdAt", "DESC");

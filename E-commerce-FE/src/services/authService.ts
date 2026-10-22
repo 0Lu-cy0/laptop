@@ -4,7 +4,7 @@ import { LoginRequest, RegisterRequest, AuthResponse } from "../types";
 export const authService = {
 	login: async (credentials: LoginRequest): Promise<AuthResponse> => {
 		const response = await api.post("/auth/v1/login", credentials);
-		// Check if API returns success: false instead of HTTP error
+		
 		if (response.data.success === false) {
 			throw new Error(response.data.message || "Login failed");
 		}
@@ -13,7 +13,7 @@ export const authService = {
 
 	register: async (userData: RegisterRequest): Promise<AuthResponse> => {
 		const response = await api.post("/auth/v1/register", userData);
-		// Check if API returns success: false instead of HTTP error
+		
 		if (response.data.success === false) {
 			throw new Error(response.data.message || "Registration failed");
 		}

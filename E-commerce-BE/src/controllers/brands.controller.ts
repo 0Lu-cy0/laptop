@@ -82,7 +82,6 @@ class BrandController {
 		return res.json(ApiResponse.success(result, "Brand deleted successfully"));
 	};
 
-	// Lấy danh sách brands đơn giản cho dropdown
 	getSimpleBrands = async (req: Request, res: Response) => {
 		const { isActive } = req.query;
 		const brands = await this.brandService.getSimpleBrands(

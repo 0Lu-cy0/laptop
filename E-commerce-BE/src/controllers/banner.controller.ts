@@ -23,7 +23,6 @@ class BannerController {
 	};
 
 	createBanner = async (req: Request, res: Response) => {
-		// File upload là bắt buộc
 		if (!req.file) {
 			return res.status(400).json(ApiResponse.error("Image file is required"));
 		}

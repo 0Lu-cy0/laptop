@@ -125,7 +125,7 @@ const AddressPage: React.FC = () => {
 	const handleMapLocationSelect = async (lat: number, lng: number, addressComponents?: AddressComponents) => {
 		setSelectedCoordinates({ lat, lng });
 
-		// Auto-fill form với thông tin từ reverse geocoding
+		
 		if (addressComponents) {
 			if (addressComponents.province) {
 				setValue("province", addressComponents.province);
@@ -148,7 +148,7 @@ const AddressPage: React.FC = () => {
 			);
 		}
 
-		// Tính phí ship
+		
 		await calculateShipping(lat, lng);
 	};
 
@@ -178,19 +178,19 @@ const AddressPage: React.FC = () => {
 
 		setSelectedCoordinates({ lat, lng });
 
-		// Parse address components từ Nominatim
+		
 		const addr = suggestion.address;
 
-		// Tỉnh/Thành phố
+		
 		const province = addr.city || addr.state || addr.town || addr.village || "";
-		// Quận/Huyện
+		
 		const district = addr.county || addr.city_district || addr.state_district || addr.suburb || "";
-		// Phường/Xã
+		
 		const ward = addr.suburb || addr.village || "";
-		// Đường
+		
 		const street = addr.road || "";
 
-		// Auto-fill form
+		
 		if (province) setValue("province", province);
 		if (district) setValue("district", district);
 		if (ward) setValue("ward", ward);
@@ -198,7 +198,7 @@ const AddressPage: React.FC = () => {
 
 		toast.success(`Đã chọn địa chỉ: ${suggestion.display_name.substring(0, 80)}...`);
 
-		// Tính phí ship
+		
 		await calculateShipping(lat, lng);
 	};
 
@@ -214,9 +214,9 @@ const AddressPage: React.FC = () => {
 				toast.success("Thêm địa chỉ thành công");
 			}
 
-			// Đóng dialog trước
+			
 			handleCloseDialog();
-			// Sau đó reload lại danh sách
+			
 			await loadAddresses();
 		} catch (error: any) {
 			toast.error(error.message || "Có lỗi xảy ra");
@@ -260,7 +260,6 @@ const AddressPage: React.FC = () => {
 					}}
 				>
 					<Container maxWidth="lg" sx={{ py: 4 }}>
-						{/* Header Section */}
 						<Fade in timeout={800}>
 							<Box
 								sx={{
@@ -332,7 +331,6 @@ const AddressPage: React.FC = () => {
 							</Box>
 						</Fade>
 
-						{/* Content Section */}
 						{addresses.length === 0 ? (
 							<Fade in timeout={1000}>
 								<Box
@@ -628,7 +626,6 @@ const AddressPage: React.FC = () => {
 				</Box>
 			</Layout>
 
-			{/* Add/Edit Dialog */}
 			<Dialog
 				open={dialogOpen}
 				onClose={handleCloseDialog}
@@ -743,7 +740,6 @@ const AddressPage: React.FC = () => {
 										<HomeIcon sx={{ fontSize: 18 }} /> Thông tin địa chỉ
 									</Typography>
 
-									{/* Autocomplete tìm kiếm địa chỉ */}
 									<Box sx={{ mb: 3 }}>
 										<AddressAutocomplete
 											value={searchValue}
@@ -761,7 +757,6 @@ const AddressPage: React.FC = () => {
 										</Typography>
 									</Box>
 
-									{/* Map picker */}
 									<Box sx={{ mb: 3 }}>
 										<MapPicker
 											onLocationSelect={handleMapLocationSelect}
@@ -784,7 +779,6 @@ const AddressPage: React.FC = () => {
 										)}
 									</Box>
 
-									{/* Shipping Info */}
 									{shippingInfo && (
 										<Box
 											sx={{

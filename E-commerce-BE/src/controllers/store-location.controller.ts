@@ -3,7 +3,6 @@ import storeLocationService from "../services/store-location.service";
 import { CreateStoreLocationReq, UpdateStoreLocationReq } from "../dto/req/store-location.req";
 import ApiResponse from "../dto/res/api.response";
 
-// Public APIs
 export const getAllStoreLocations = async (req: Request, res: Response) => {
 	const locations = await storeLocationService.getAllStoreLocations();
 	return res.status(200).json(ApiResponse.success(locations, "Store locations retrieved successfully"));
@@ -14,7 +13,6 @@ export const getMainStoreLocation = async (req: Request, res: Response) => {
 	return res.status(200).json(ApiResponse.success(location, "Main store location retrieved successfully"));
 };
 
-// Admin APIs
 export const getAllStoreLocationsAdmin = async (req: Request, res: Response) => {
 	const locations = await storeLocationService.getAllStoreLocationsAdmin();
 	return res.status(200).json(ApiResponse.success(locations, "All store locations retrieved successfully"));

@@ -10,12 +10,11 @@ export class CartItem extends AbstractEntity {
 	quantity!: number;
 
 	@Column({ type: "decimal", precision: 12, scale: 2 })
-	price!: number; // Giá tại thời điểm thêm vào giỏ
+	price!: number;
 
 	@Column({ type: "decimal", precision: 12, scale: 2 })
-	totalPrice!: number; // quantity * price
+	totalPrice!: number;
 
-	// Relations
 	@ManyToOne(() => Cart, (cart) => cart.items, { onDelete: "CASCADE" })
 	@JoinColumn({ name: "cartId" })
 	cart!: Cart;

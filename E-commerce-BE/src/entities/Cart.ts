@@ -7,12 +7,11 @@ import { CartItem } from "./CartItem";
 @Entity("carts")
 export class Cart extends AbstractEntity {
 	@Column({ type: "decimal", precision: 12, scale: 2, default: 0 })
-	totalAmount!: number; // Tổng tiền trong giỏ hàng
+	totalAmount!: number;
 
 	@Column({ type: "int", default: 0 })
-	totalItems!: number; // Tổng số lượng sản phẩm
+	totalItems!: number;
 
-	// Relations
 	@OneToOne(() => User, (user) => user.cart)
 	@JoinColumn({ name: "userId" })
 	user!: User;

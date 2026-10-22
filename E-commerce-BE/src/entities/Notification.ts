@@ -53,15 +53,14 @@ export class Notification extends AbstractEntity {
 	readAt: Date;
 
 	@Column({ type: "json", nullable: true })
-	data: any; // Additional data for specific notification types
+	data: any;
 
 	@Column({ type: "varchar", length: 255, nullable: true })
-	actionUrl: string; // URL to redirect when notification is clicked
+	actionUrl: string;
 
 	@Column({ type: "varchar", length: 255, nullable: true })
-	imageUrl: string; // Optional image for notification
+	imageUrl: string;
 
-	// User relationship
 	@Column()
 	userId: string;
 
@@ -69,13 +68,12 @@ export class Notification extends AbstractEntity {
 	@JoinColumn({ name: "userId" })
 	user: User;
 
-	// For admin notifications (userId will be null)
 	@Column({ type: "boolean", default: false })
-	isGlobal: boolean; // Global notifications for all users
+	isGlobal: boolean;
 
 	@Column({ type: "datetime", nullable: true })
-	expiresAt: Date; // When notification expires
+	expiresAt: Date;
 
 	@Column({ type: "boolean", default: true })
-	isActive: boolean; // Can be used to soft delete
+	isActive: boolean;
 }

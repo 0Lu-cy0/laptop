@@ -48,7 +48,6 @@ const LaptopFilters: React.FC<LaptopFiltersProps> = ({ filters, onFiltersChange 
 				</Typography>
 			</Box>
 
-			{/* Search */}
 			<TextField
 				fullWidth
 				label="Tìm kiếm laptop"
@@ -68,7 +67,6 @@ const LaptopFilters: React.FC<LaptopFiltersProps> = ({ filters, onFiltersChange 
 
 			<Divider sx={{ my: 2 }} />
 
-			{/* Sort Options */}
 			<Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1.5 }}>
 				<Sort color="primary" fontSize="small" aria-hidden="true" />
 				<Typography variant="subtitle1" component="h3">
@@ -103,7 +101,6 @@ const LaptopFilters: React.FC<LaptopFiltersProps> = ({ filters, onFiltersChange 
 				</FormControl>
 			</Box>
 
-			{/* Categories - Temporarily simplified */}
 			<Box sx={{ display: "flex", alignItems: "flex-start", gap: 0.75 }}>
 				<InfoOutlined
 					fontSize="small"

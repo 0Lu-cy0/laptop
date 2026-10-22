@@ -3,17 +3,17 @@ import { Entity, Column } from "typeorm";
 import { AbstractEntity } from "./AbstractEntity";
 
 export enum BannerPosition {
-	HERO = "HERO", // Banner chính
-	SIDEBAR = "SIDEBAR", // Sidebar
-	FOOTER = "FOOTER", // Footer
-	CATEGORY = "CATEGORY", // Banner danh mục
-	PRODUCT_DETAIL = "PRODUCT_DETAIL", // Trang chi tiết sản phẩm
+	HERO = "HERO",
+	SIDEBAR = "SIDEBAR",
+	FOOTER = "FOOTER",
+	CATEGORY = "CATEGORY",
+	PRODUCT_DETAIL = "PRODUCT_DETAIL",
 }
 
 export enum BannerType {
-	IMAGE = "IMAGE", // Banner hình ảnh
-	VIDEO = "VIDEO", // Banner video
-	HTML = "HTML", // Banner HTML tùy chỉnh
+	IMAGE = "IMAGE",
+	VIDEO = "VIDEO",
+	HTML = "HTML",
 }
 
 @Entity("banners")
@@ -28,13 +28,13 @@ export class Banner extends AbstractEntity {
 	imageUrl!: string;
 
 	@Column({ type: "varchar", length: 500, nullable: true })
-	mobileImageUrl?: string; // Hình ảnh cho mobile
+	mobileImageUrl?: string;
 
 	@Column({ type: "varchar", length: 500, nullable: true })
-	linkUrl?: string; // Link khi click banner
+	linkUrl?: string;
 
 	@Column({ type: "boolean", default: false })
-	openInNewTab!: boolean; // Mở link trong tab mới
+	openInNewTab!: boolean;
 
 	@Column({ type: "enum", enum: BannerPosition, default: BannerPosition.HERO })
 	position!: BannerPosition;
@@ -43,7 +43,7 @@ export class Banner extends AbstractEntity {
 	type!: BannerType;
 
 	@Column({ type: "int", default: 0 })
-	sortOrder!: number; // Thứ tự hiển thị
+	sortOrder!: number;
 
 	@Column({ type: "boolean", default: true })
 	isActive!: boolean;
@@ -55,14 +55,14 @@ export class Banner extends AbstractEntity {
 	endDate?: Date;
 
 	@Column({ type: "int", default: 0 })
-	clickCount!: number; // Số lượt click
+	clickCount!: number;
 
 	@Column({ type: "int", default: 0 })
-	viewCount!: number; // Số lượt hiển thị
+	viewCount!: number;
 
 	@Column({ type: "varchar", length: 100, nullable: true })
-	targetAudience?: string; // Đối tượng mục tiêu
+	targetAudience?: string;
 
 	@Column({ type: "json", nullable: true })
-	deviceTargets?: string[]; // ["desktop", "mobile", "tablet"]
+	deviceTargets?: string[];
 }

@@ -21,95 +21,94 @@ export class Product extends AbstractEntity {
 	name!: string;
 
 	@Column({ type: "varchar", length: 100, unique: true })
-	sku!: string; // Mã sản phẩm
+	sku!: string;
 
 	@Column({ type: "varchar", length: 255, unique: true })
-	slug!: string; // URL-friendly name
+	slug!: string;
 
 	@Column({ type: "text" })
 	description!: string;
 
 	@Column({ type: "text", nullable: true })
-	specifications?: string; // Chi tiết kỹ thuật
+	specifications?: string;
 
 	@Column({ type: "decimal", precision: 12, scale: 2 })
 	price!: number;
 
 	@Column({ type: "decimal", precision: 12, scale: 2, nullable: true })
-	discountPrice?: number; // Giá khuyến mãi
+	discountPrice?: number;
 
 	@Column({ type: "int", default: 0 })
-	stock!: number; // Số lượng tồn kho
+	stock!: number;
 
 	@Column({ type: "int", default: 0 })
-	sold!: number; // Số lượng đã bán
-
-	// Laptop specifications
-	@Column({ type: "varchar", length: 100, nullable: true })
-	processor?: string; // Intel i7-12700H, AMD Ryzen 7 5800H
-
-	@Column({ type: "varchar", length: 50, nullable: true })
-	ram?: string; // 8GB, 16GB, 32GB DDR4
+	sold!: number;
 
 	@Column({ type: "varchar", length: 100, nullable: true })
-	storage?: string; // 512GB SSD, 1TB HDD + 256GB SSD
+	processor?: string;
+
+	@Column({ type: "varchar", length: 50, nullable: true })
+	ram?: string;
 
 	@Column({ type: "varchar", length: 100, nullable: true })
-	graphics?: string; // NVIDIA GTX 1650, RTX 3060
-
-	@Column({ type: "varchar", length: 50, nullable: true })
-	screenSize?: string; // 15.6", 17.3"
+	storage?: string;
 
 	@Column({ type: "varchar", length: 100, nullable: true })
-	resolution?: string; // 1920x1080, 2560x1440, 4K
+	graphics?: string;
 
 	@Column({ type: "varchar", length: 50, nullable: true })
-	refreshRate?: string; // 60Hz, 120Hz, 144Hz
+	screenSize?: string;
+
+	@Column({ type: "varchar", length: 100, nullable: true })
+	resolution?: string;
 
 	@Column({ type: "varchar", length: 50, nullable: true })
-	operatingSystem?: string; // Windows 11, FreeDOS
+	refreshRate?: string;
+
+	@Column({ type: "varchar", length: 50, nullable: true })
+	operatingSystem?: string;
 
 	@Column({ type: "decimal", precision: 3, scale: 2, nullable: true })
-	weight?: number; // Kg
+	weight?: number;
 
 	@Column({ type: "varchar", length: 100, nullable: true })
-	dimensions?: string; // 35.7 x 23.5 x 1.9 cm
+	dimensions?: string;
 
 	@Column({ type: "varchar", length: 50, nullable: true })
 	color?: string;
 
 	@Column({ type: "varchar", length: 100, nullable: true })
-	battery?: string; // 53.28 Wh, 4-cell
+	battery?: string;
 
 	@Column({ type: "text", nullable: true })
-	ports?: string; // USB-C, USB 3.0, HDMI, etc.
+	ports?: string;
 
 	@Column({ type: "json", nullable: true })
-	imageUrls?: string[]; // Array of image URLs (backup)
+	imageUrls?: string[];
 
 	@Column({ type: "varchar", length: 500, nullable: true })
-	thumbnailImage?: string; // Main product image
+	thumbnailImage?: string;
 
 	@Column({ type: "enum", enum: ProductStatus, default: ProductStatus.ACTIVE })
 	status!: ProductStatus;
 
 	@Column({ type: "boolean", default: false })
-	isFeatured!: boolean; // Sản phẩm nổi bật
+	isFeatured!: boolean;
 
 	@Column({ type: "boolean", default: false })
-	isNewArrival!: boolean; // Sản phẩm mới
+	isNewArrival!: boolean;
 
 	@Column({ type: "boolean", default: false })
-	isBestSeller!: boolean; // Bán chạy
+	isBestSeller!: boolean;
 
 	@Column({ type: "decimal", precision: 2, scale: 1, default: 0 })
-	rating!: number; // Đánh giá trung bình 0-5
+	rating!: number;
 
 	@Column({ type: "int", default: 0 })
 	reviewCount!: number;
 
 	@Column({ type: "int", default: 0 })
-	viewCount!: number; // Lượt xem
+	viewCount!: number;
 
 	@Column({ type: "varchar", length: 255, nullable: true })
 	seoTitle?: string;
@@ -120,7 +119,6 @@ export class Product extends AbstractEntity {
 	@Column({ type: "varchar", length: 500, nullable: true })
 	seoKeywords?: string;
 
-	// Relations
 	@ManyToOne(() => Category, (category) => category.products, { eager: true })
 	@JoinColumn({ name: "categoryId" })
 	category!: Category;

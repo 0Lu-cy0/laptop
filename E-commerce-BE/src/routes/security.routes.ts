@@ -1,18 +1,3 @@
-// src/routes/security.routes.ts
-// API giam sat an ninh cho admin (S10, SPEC Tich hop YC4 v4).
-// Mount tai /api/admin/security SAU adminMiddleware trong app.ts.
-// KHONG chua step-up verify (RC-3: verify nam o auth.router.ts).
-//
-// Endpoints:
-//   GET  /flagged            -> danh sach phien bi gan co (Redis; du phong JSONL)
-//   GET  /decisions?limit=N  -> dong quyet dinh moi nhat
-//   POST /unflag {user_id}   -> go co (DEL co + SREM; RC-4)
-//   POST /ban {user_id}      -> ban thu cong qua API ban san co cua testbed
-//                              PUT /api/users/admin/users/:id/status {"status":"blocked"}
-//                              (goi thang UserService.updateUserStatus — cung capability,
-//                               khong tu che endpoint), dong thoi go co (RC-4).
-// He thong KHONG tu ban. RC-7: ban thu cong khong revoke token dang song (gioi han
-// da biet, ghi vao README van hanh).
 import { Router, Request, Response } from "express";
 import fs from "fs";
 import path from "path";
@@ -45,10 +30,6 @@ interface FlaggedSession {
 	ts: string | null;
 }
 
-/** Engine tra level SO (engine_v4.py LEVEL_NAME: 0=SAFE, 1=WARN, 2=BLOCK);
- *  Redis/JSONL giu dang so — chuan hoa ve nhan chuoi dung contract API tai day,
- *  luc doc, de co da luu cung hien dung ngay (finding gamma). Gia tri da la nhan
- *  chu thi tra ve dang upper-case; so la ngoai map -> null; null/rong -> null. */
 const LEVEL_NAME_BY_CODE: Record<string, string> = { "0": "SAFE", "1": "WARN", "2": "BLOCK" };
 
 export function normalizeLevel(raw: unknown): string | null {
@@ -60,7 +41,6 @@ export function normalizeLevel(raw: unknown): string | null {
 	return s.toUpperCase();
 }
 
-/** Doc N dong cuoi cua file JSONL (don gian, du cho quy mo demo). */
 function readLastLines(file: string, n: number): string[] {
 	try {
 		const data = fs.readFileSync(file, "utf8");
@@ -79,11 +59,9 @@ function writeAuditLine(obj: Record<string, unknown>): void {
 			() => {},
 		);
 	} catch {
-		/* bo qua */
 	}
 }
 
-/** Danh sach phien bi gan co tu Redis; that bai -> du phong JSONL (§1.5). */
 async function listFlagged(): Promise<{ sessions: FlaggedSession[]; fallback: boolean }> {
 	const redis = RedisConfig.getInstance();
 	try {
@@ -103,7 +81,6 @@ async function listFlagged(): Promise<{ sessions: FlaggedSession[]; fallback: bo
 		}
 		return { sessions, fallback: false };
 	} catch (err) {
-		// S10 duong (6): Redis trong/loi nhung JSONL co -> banner "doc tu log du phong".
 		console.error("[nckh] /flagged redis failed, fallback to JSONL:", (err as Error)?.message);
 		const sessions: FlaggedSession[] = [];
 		const seen = new Set<string>();
@@ -123,7 +100,6 @@ async function listFlagged(): Promise<{ sessions: FlaggedSession[]; fallback: bo
 					ts: d.ts ?? null,
 				});
 			} catch {
-				/* bo qua dong loi */
 			}
 		}
 		return { sessions, fallback: true };
@@ -149,9 +125,6 @@ router.get(
 			.map((l) => {
 				try {
 					const d = JSON.parse(l);
-					// Mau (gamma) nhu listFlagged: chuan hoa level luc doc —
-					// engine/JSONL giu level dang so (0/1/2), API tra nhan chuoi;
-					// dong khong co truong level thi giu nguyen, khong them truong.
 					if (d && typeof d === "object" && "level" in d) {
 						d.level = normalizeLevel(d.level);
 					}
@@ -179,7 +152,6 @@ router.post(
 			return res.status(500).json(ApiResponse.error("Failed to clear flag", 500));
 		}
 		writeAuditLine({ action: "admin_unflag", user_id });
-		console.log(`[nckh] admin_unflag user_id=${user_id}`);
 		return res.status(200).json(ApiResponse.success({ user_id }, "Flag cleared"));
 	}),
 );
@@ -191,14 +163,10 @@ router.post(
 		if (!user_id) {
 			return res.status(400).json(ApiResponse.error("user_id is required", 400));
 		}
-		// Ban thu cong qua API ban san co cua testbed
-		// (PUT /api/users/admin/users/:id/status {"status":"blocked"} — users.router.ts:332).
 		try {
 			await UserService.updateUserStatus(String(user_id), "blocked");
 		} catch (err: any) {
 			const status = err?.statusCode === 404 || /not found/i.test(err?.message || "") ? 404 : 500;
-			// F-W6-F5 (SPEC v1.2 Đ6): chi tiết lỗi chỉ ghi log phía server;
-			// client chỉ nhận message chung, kèm mã trạng thái đã suy ra.
 			console.error(
 				`[nckh] admin_ban failed user_id=${user_id} status=${status}:`,
 				err?.message || err,
@@ -206,19 +174,16 @@ router.post(
 			);
 			return res.status(status).json(ApiResponse.error("Failed to ban user", status));
 		}
-		// RC-4: ban -> xoa co step-up cua user.
 		try {
 			await clearStepupFlag(String(user_id));
 		} catch (err) {
 			console.error("[nckh] clear flag after ban failed:", (err as Error)?.message);
 		}
 		writeAuditLine({ action: "admin_ban", user_id });
-		console.log(`[nckh] admin_ban user_id=${user_id} (status=blocked)`);
 		return res.status(200).json(ApiResponse.success({ user_id, status: "blocked" }, "User banned"));
 	}),
 );
 
-/** Health nhanh cho trang admin: sidecar co phan hoi khong. */
 router.get(
 	"/health",
 	asyncHandler(async (_req: Request, res: Response) => {

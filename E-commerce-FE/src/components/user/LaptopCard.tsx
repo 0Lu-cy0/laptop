@@ -11,7 +11,7 @@ import { tokens } from "../../theme/tokens";
 const { Text } = Typography;
 const { Meta } = Card;
 
-/** Suy biến thể trong suốt từ một token màu hex — giữ tokens.ts là nguồn màu duy nhất. */
+
 const withAlpha = (hex: string, alpha: number): string => {
 	const h = hex.replace("#", "");
 	const r = parseInt(h.substring(0, 2), 16);
@@ -185,11 +185,9 @@ const LaptopCard: React.FC<LaptopCardProps> = ({ laptop, onViewDetail }) => {
 			transition={{ duration: shouldReduceMotion ? 0 : 0.3 }}
 			onClick={handleViewDetail}
 		>
-			{/* Image Section */}
 			<ImageWrapper>
 				<img alt={laptop.name} src={laptop.thumbnailImage || "/images/laptop-placeholder.jpg"} />
 
-				{/* Badges */}
 				{discountPercentage > 0 && (
 					<motion.div
 						initial={{ scale: 0 }}
@@ -238,7 +236,6 @@ const LaptopCard: React.FC<LaptopCardProps> = ({ laptop, onViewDetail }) => {
 					</Tag>
 				)}
 
-				{/* Quick Actions */}
 				<div
 					style={{
 						position: "absolute",
@@ -277,9 +274,7 @@ const LaptopCard: React.FC<LaptopCardProps> = ({ laptop, onViewDetail }) => {
 				</div>
 			</ImageWrapper>
 
-			{/* Content Section */}
 			<div style={{ padding: "20px" }}>
-				{/* Title */}
 				<Text
 					strong
 					style={{
@@ -296,7 +291,6 @@ const LaptopCard: React.FC<LaptopCardProps> = ({ laptop, onViewDetail }) => {
 					{laptop.name}
 				</Text>
 
-				{/* Tags */}
 				<div style={{ marginBottom: "14px", display: "flex", gap: "6px", flexWrap: "wrap" }}>
 					<Tag
 						style={{
@@ -328,7 +322,6 @@ const LaptopCard: React.FC<LaptopCardProps> = ({ laptop, onViewDetail }) => {
 					</Tag>
 				</div>
 
-				{/* Rating */}
 				<div
 					style={{
 						display: "flex",
@@ -349,7 +342,6 @@ const LaptopCard: React.FC<LaptopCardProps> = ({ laptop, onViewDetail }) => {
 					</Text>
 				</div>
 
-				{/* Price */}
 				<div style={{ marginBottom: "18px" }}>
 					{laptop.discountPrice ? (
 						<Space direction="vertical" size={4}>
@@ -379,7 +371,6 @@ const LaptopCard: React.FC<LaptopCardProps> = ({ laptop, onViewDetail }) => {
 					)}
 				</div>
 
-				{/* Action Button */}
 				<PrimaryButton
 					whileHover={shouldReduceMotion ? undefined : { scale: 1.02 }}
 					whileTap={shouldReduceMotion ? undefined : { scale: 0.98 }}

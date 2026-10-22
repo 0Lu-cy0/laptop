@@ -45,7 +45,7 @@ const AddressAutocomplete: React.FC<AddressAutocompleteProps> = ({
 	const [loading, setLoading] = useState(false);
 	const [inputValue, setInputValue] = useState(value);
 
-	// Search function (NOT debounced here)
+	
 	const searchAddress = async (searchText: string) => {
 		if (!searchText || searchText.length < 3) {
 			setOptions([]);
@@ -53,10 +53,9 @@ const AddressAutocomplete: React.FC<AddressAutocompleteProps> = ({
 			return;
 		}
 
-		console.log("🔍 Searching for:", searchText);
 		setLoading(true);
 		try {
-			// Sử dụng Nominatim API với bias về Việt Nam
+			
 			const response = await fetch(
 				`https://nominatim.openstreetmap.org/search?` +
 					`q=${encodeURIComponent(searchText)}&` +
@@ -74,10 +73,8 @@ const AddressAutocomplete: React.FC<AddressAutocompleteProps> = ({
 
 			if (response.ok) {
 				const data = await response.json();
-				console.log("✅ Found addresses:", data.length, data);
 				setOptions(data);
 			} else {
-				console.log("❌ API error:", response.status);
 				setOptions([]);
 			}
 		} catch (error) {
@@ -88,7 +85,7 @@ const AddressAutocomplete: React.FC<AddressAutocompleteProps> = ({
 		}
 	};
 
-	// Debounced version of search
+	
 	const debouncedSearch = useCallback(
 		debounce((searchText: string) => {
 			searchAddress(searchText);
@@ -99,7 +96,7 @@ const AddressAutocomplete: React.FC<AddressAutocompleteProps> = ({
 	useEffect(() => {
 		debouncedSearch(inputValue);
 
-		// Cleanup debounce on unmount
+		
 		return () => {
 			debouncedSearch.cancel();
 		};

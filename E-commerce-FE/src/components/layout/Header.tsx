@@ -28,6 +28,7 @@ const Header: React.FC<HeaderProps> = ({ onMenuToggle, showMenuButton }) => {
 	const { getTotalItems } = useCart();
 	const navigate = useNavigate();
 	const [searchFocused, setSearchFocused] = useState(false);
+	const [searchValue, setSearchValue] = useState("");
 	const [scrolled, setScrolled] = useState(false);
 	const shouldReduceMotion = useReducedMotion();
 
@@ -147,7 +148,6 @@ const Header: React.FC<HeaderProps> = ({ onMenuToggle, showMenuButton }) => {
 						gap: "20px",
 					}}
 				>
-					{/* Logo */}
 					<div
 						onClick={handleLogoClick}
 						className="hdr-logo"
@@ -207,7 +207,6 @@ const Header: React.FC<HeaderProps> = ({ onMenuToggle, showMenuButton }) => {
 						</div>
 					</div>
 
-					{/* Navigation - Hidden on mobile */}
 					<div
 						className="desktop-nav"
 						style={{ display: "flex", alignItems: "center", marginLeft: "8px" }}
@@ -252,37 +251,44 @@ const Header: React.FC<HeaderProps> = ({ onMenuToggle, showMenuButton }) => {
 						</Space>
 					</div>
 
-					{/* Search */}
 					<div style={{ flex: "1 1 auto", minWidth: 0, maxWidth: "500px", marginLeft: "16px" }}>
-						<Input.Search
-							placeholder="Tìm kiếm laptop, thương hiệu, cấu hình..."
-							allowClear
-							enterButton={
-								<Button
-									type="primary"
-									aria-label="Tìm kiếm"
-									icon={<SearchIcon sx={{ fontSize: 20 }} />}
-									style={{
-										background: gradients.primary,
-										border: "none",
-										height: "40px",
-									}}
-								/>
-							}
-							size="large"
-							onSearch={handleSearch}
-							onFocus={() => setSearchFocused(true)}
-							onBlur={() => setSearchFocused(false)}
+						<Space.Compact
 							style={{
+								width: "100%",
 								height: "40px",
 								borderRadius: "8px",
 								boxShadow: searchFocused ? shadows.md : undefined,
 								transition: `box-shadow ${transitions.css.fast}`,
 							}}
-						/>
+						>
+							<Input
+								placeholder="Tìm kiếm laptop, thương hiệu, cấu hình..."
+								allowClear
+								size="large"
+								value={searchValue}
+								onChange={(e) => {
+									setSearchValue(e.target.value);
+									if (e.target.value === "") handleSearch("");
+								}}
+								onPressEnter={() => handleSearch(searchValue)}
+								onFocus={() => setSearchFocused(true)}
+								onBlur={() => setSearchFocused(false)}
+								style={{ height: "40px" }}
+							/>
+							<Button
+								type="primary"
+								aria-label="Tìm kiếm"
+								icon={<SearchIcon sx={{ fontSize: 20 }} />}
+								onClick={() => handleSearch(searchValue)}
+								style={{
+									background: gradients.primary,
+									border: "none",
+									height: "40px",
+								}}
+							/>
+						</Space.Compact>
 					</div>
 
-					{/* Actions */}
 					<div
 						style={{
 							display: "flex",
@@ -293,7 +299,6 @@ const Header: React.FC<HeaderProps> = ({ onMenuToggle, showMenuButton }) => {
 						}}
 					>
 						<Space size="small">
-							{/* Wishlist - Hidden on mobile */}
 							<Button
 								type="text"
 								aria-label="Danh sách yêu thích"
@@ -310,7 +315,6 @@ const Header: React.FC<HeaderProps> = ({ onMenuToggle, showMenuButton }) => {
 								}}
 							/>
 
-							{/* Notifications - Hidden on mobile */}
 							<Badge count={0} size="small" offset={[-4, 4]} className="hide-on-mobile">
 								<Button
 									type="text"
@@ -328,7 +332,6 @@ const Header: React.FC<HeaderProps> = ({ onMenuToggle, showMenuButton }) => {
 								/>
 							</Badge>
 
-							{/* Shopping Cart */}
 							<Badge count={getTotalItems()} size="small" offset={[-4, 4]}>
 								<Button
 									type="text"
@@ -349,13 +352,12 @@ const Header: React.FC<HeaderProps> = ({ onMenuToggle, showMenuButton }) => {
 
 							<Divider type="vertical" style={{ borderColor: colors.divider, height: "28px" }} />
 
-							{/* User Section */}
 							{user ? (
 								<Dropdown
 									menu={{ items: userMenuItems }}
 									placement="bottomRight"
 									trigger={["click"]}
-									dropdownRender={(menu) => (
+									popupRender={(menu) => (
 										<div
 											style={{
 												background: colors.background.paper,

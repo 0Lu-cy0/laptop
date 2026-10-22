@@ -65,13 +65,13 @@ const CheckoutPage: React.FC = () => {
 		},
 	});
 
-	// Load default address on mount
+	
 	useEffect(() => {
 		const loadDefaultAddress = async () => {
 			try {
 				const defaultAddress = await userService.getDefaultAddress();
 				if (defaultAddress) {
-					// Auto-fill form with default address
+					
 					setValue("name", defaultAddress.recipientName);
 					setValue("phone", defaultAddress.recipientPhone);
 					setValue("street", defaultAddress.streetAddress);
@@ -90,7 +90,7 @@ const CheckoutPage: React.FC = () => {
 	const street = watch("street");
 	const district = watch("district");
 	const city = watch("city");
-	// Chỉ lấy các items đã được chọn
+	
 	const items = useMemo(
 		() => cart?.items.filter((item) => selectedItems.has(item.id)) || [],
 		[cart?.items, selectedItems],
@@ -103,30 +103,22 @@ const CheckoutPage: React.FC = () => {
 		}).format(price);
 	};
 
-	// Calculate shipping with debounce - memoized to prevent recreating
+	
 	const calculateShipping = useMemo(
 		() =>
 			debounce(async (street: string, district: string, city: string) => {
 				if (!street || !district || !city) {
-					console.log("⚠️ Missing address fields:", { street, district, city });
 					return;
 				}
 
 				try {
 					setShippingLoading(true);
-					console.log("🚚 Calculating shipping for:", {
-						street,
-						district,
-						city,
-						orderTotal: getSelectedTotalPrice(),
-					});
 					const result = await shippingService.calculateShipping({
 						address: street,
 						district,
 						city,
 						orderTotal: getSelectedTotalPrice(),
 					});
-					console.log("✅ Shipping calculated:", result);
 					setShippingInfo(result);
 				} catch (error) {
 					console.error("❌ Shipping calculation error:", error);
@@ -138,13 +130,12 @@ const CheckoutPage: React.FC = () => {
 		[getSelectedTotalPrice],
 	);
 
-	// Load coupon suggestions
+	
 	useEffect(() => {
 		const loadCouponSuggestions = async () => {
 			try {
-				const selectedCartItems = items; // Đã filter ở trên
+				const selectedCartItems = items; 
 				if (selectedCartItems.length === 0) {
-					console.log("⚠️ No items selected, skipping coupon suggestions");
 					return;
 				}
 
@@ -158,10 +149,8 @@ const CheckoutPage: React.FC = () => {
 						price: parseFloat(item.price),
 					})),
 				};
-				console.log("🎟️ Loading coupon suggestions for checkout:", orderData);
 
 				const suggestions = await couponService.getSuggestedCoupons(orderData);
-				console.log("✅ Coupon suggestions received:", suggestions);
 				setCouponSuggestions(suggestions);
 			} catch (error) {
 				console.error("❌ Failed to load coupon suggestions:", error);
@@ -176,27 +165,25 @@ const CheckoutPage: React.FC = () => {
 		}
 	}, [street, district, city, calculateShipping]);
 
-	// Apply coupon
+	
 	const applyCoupon = (suggestion: CouponSuggestion) => {
 		if (!suggestion.canApply) {
 			toast.error(suggestion.reason || "Không thể áp dụng coupon này");
 			return;
 		}
-		console.log("✅ Applying coupon:", suggestion.coupon.code, "Discount:", suggestion.discount);
 		setSelectedCoupon(suggestion.coupon.code);
 		setCouponDiscount(suggestion.discount);
 		toast.success(`Đã áp dụng mã ${suggestion.coupon.code}`);
 	};
 
-	// Remove coupon
+	
 	const removeCoupon = () => {
-		console.log("❌ Removing coupon");
 		setSelectedCoupon(null);
 		setCouponDiscount(0);
 		toast.success("Đã xóa mã giảm giá");
 	};
 
-	// Calculate final total
+	
 	const getFinalTotal = () => {
 		const subtotal = getSelectedTotalPrice();
 		const shipping = shippingInfo?.shippingFee || 0;
@@ -218,20 +205,17 @@ const CheckoutPage: React.FC = () => {
 				paymentMethod: (data.paymentMethod || "cod").toUpperCase() as "COD" | "MOMO",
 			};
 
-			// Only add couponCode if a coupon is selected
+			
 			if (selectedCoupon) {
 				orderData.couponCode = selectedCoupon;
 			}
 
-			console.log("📦 Submitting order:", orderData);
-			console.log("🎟️ Selected coupon:", selectedCoupon);
-			console.log("💰 Coupon discount:", couponDiscount);
 			const result = await orderService.createOrderFromSelectedItems(orderData);
 
 			clearCart();
 
 			if (result.paymentUrl) {
-				// Redirect to MoMo payment
+				
 				window.location.href = result.paymentUrl;
 			} else {
 				toast.success("Đặt hàng thành công!");
@@ -246,7 +230,7 @@ const CheckoutPage: React.FC = () => {
 		}
 	};
 
-	// Redirect to cart if no items selected
+	
 	useEffect(() => {
 		if (items.length === 0) {
 			navigate("/cart");
@@ -398,7 +382,6 @@ const CheckoutPage: React.FC = () => {
 								<Typography>Tạm tính:</Typography>
 								<Typography>{formatPrice(getSelectedTotalPrice())}</Typography>
 							</Box>
-							{/* Shipping Info */}
 							<Box
 								sx={{
 									display: "flex",
@@ -431,7 +414,6 @@ const CheckoutPage: React.FC = () => {
 									<Typography color="text.secondary">Nhập địa chỉ để tính</Typography>
 								)}
 							</Box>
-							{/* Coupon Discount */}
 							{selectedCoupon && (
 								<Box sx={{ display: "flex", justifyContent: "space-between", mb: 1 }}>
 									<Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
@@ -448,7 +430,6 @@ const CheckoutPage: React.FC = () => {
 									{formatPrice(getFinalTotal())}
 								</Typography>
 							</Box>
-							{/* Coupon Suggestions */}
 							{couponSuggestions.length > 0 && (
 								<>
 									<Divider sx={{ my: 2 }} />

@@ -5,7 +5,6 @@ import ApiResponse from "../dto/res/api.response";
 
 const categoryService = new CategoryService();
 
-// Helper to parse boolean-like values from form body
 const parseBoolean = (val: any): boolean | undefined => {
 	if (val === undefined || val === null) return undefined;
 	if (typeof val === "boolean") return val;
@@ -51,13 +50,11 @@ export const getCategoryBySlug = async (req: Request, res: Response) => {
 export const createCategory = async (req: Request, res: Response) => {
 	let imageUrl: string | undefined;
 
-	// Handle file upload
 	if (req.file) {
 		const uploadResult = await UploadService.uploadImage(req.file as Express.Multer.File, "categories");
 		imageUrl = uploadResult.url;
 	}
 
-	// Parse boolean/number fields from body to avoid inserting strings like 'true'
 	const isActiveParsed = parseBoolean((req.body && req.body.isActive) || undefined);
 	const sortOrderParsed = parseNumber((req.body && req.body.sortOrder) || undefined);
 
@@ -79,7 +76,6 @@ export const updateCategory = async (req: Request, res: Response) => {
 
 	let imageUrl: string | undefined;
 
-	// Handle file upload
 	if (req.file) {
 		const uploadResult = await UploadService.uploadImage(req.file as Express.Multer.File, "categories");
 		imageUrl = uploadResult.url;
@@ -108,7 +104,6 @@ export const deleteCategory = async (req: Request, res: Response) => {
 	return res.json(ApiResponse.success(result, "Category deleted successfully"));
 };
 
-// Lấy danh sách categories đơn giản cho dropdown
 export const getSimpleCategories = async (req: Request, res: Response) => {
 	const { isActive } = req.query;
 	const categories = await categoryService.getSimpleCategories(

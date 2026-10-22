@@ -18,11 +18,7 @@ export class ReviewService {
 	private orderRepository = AppDataSource.getRepository(Order);
 	private orderItemRepository = AppDataSource.getRepository(OrderItem);
 
-	/**
-	 * Tạo review mới - chỉ user đã mua hàng mới được review
-	 */
 	async createReview(userId: string, data: CreateReviewReq): Promise<ReviewRes> {
-		// 1. Kiểm tra product tồn tại
 		const product = await this.productRepository.findOne({
 			where: { id: data.productId },
 		});
@@ -30,10 +26,8 @@ export class ReviewService {
 			throw new ApiException(ErrorCode.PRODUCT_NOT_FOUND, "Sản phẩm không tồn tại");
 		}
 
-		// 2. Kiểm tra user đã mua sản phẩm này chưa
 		const hasPurchased = await this.checkUserPurchasedProduct(userId, data.productId);
 
-		// 3. Kiểm tra user đã review sản phẩm này chưa
 		const existingReview = await this.reviewRepository.findOne({
 			where: {
 				userId,
@@ -44,14 +38,12 @@ export class ReviewService {
 			throw new ApiException(ErrorCode.BAD_REQUEST, "Bạn đã đánh giá sản phẩm này rồi");
 		}
 
-		// 4. Validate data
 		this.validateReviewData(data);
 
-		// 5. Tạo review
 		const review = this.reviewRepository.create({
 			...data,
 			userId,
-			status: ReviewStatus.APPROVED, // Tự động duyệt (không cần admin kiểm duyệt)
+			status: ReviewStatus.APPROVED,
 			isVerifiedPurchase: hasPurchased,
 			likeCount: 0,
 			dislikeCount: 0,
@@ -59,7 +51,6 @@ export class ReviewService {
 
 		await this.reviewRepository.save(review);
 
-		// 6. Load relations
 		const savedReview = await this.reviewRepository.findOne({
 			where: { id: review.id },
 			relations: ["user", "product"],
@@ -72,11 +63,7 @@ export class ReviewService {
 		return new ReviewRes(savedReview);
 	}
 
-	/**
-	 * Cập nhật review của user
-	 */
 	async updateReview(userId: string, reviewId: string, data: UpdateReviewReq): Promise<ReviewRes> {
-		// 1. Tìm review
 		const review = await this.reviewRepository.findOne({
 			where: { id: reviewId },
 			relations: ["user", "product"],
@@ -85,17 +72,14 @@ export class ReviewService {
 			throw new ApiException(ErrorCode.NOT_FOUND, "Không tìm thấy đánh giá");
 		}
 
-		// 2. Kiểm tra quyền sở hữu
 		if (review.userId !== userId) {
 			throw new ApiException(ErrorCode.FORBIDDEN, "Bạn không có quyền sửa đánh giá này");
 		}
 
-		// 3. Không cho phép sửa nếu đã bị reject
 		if (review.status === ReviewStatus.REJECTED) {
 			throw new ApiException(ErrorCode.BAD_REQUEST, "Không thể sửa đánh giá đã bị từ chối");
 		}
 
-		// 4. Validate data
 		if (data.rating || data.comment || data.title) {
 			this.validateReviewData({
 				rating: data.rating || review.rating,
@@ -104,10 +88,8 @@ export class ReviewService {
 			} as CreateReviewReq);
 		}
 
-		// 5. Cập nhật
 		Object.assign(review, data);
 
-		// Nếu sửa thì đặt lại về PENDING
 		if (review.status === ReviewStatus.APPROVED) {
 			review.status = ReviewStatus.PENDING;
 		}
@@ -117,9 +99,6 @@ export class ReviewService {
 		return new ReviewRes(review);
 	}
 
-	/**
-	 * Xóa review của user
-	 */
 	async deleteReview(userId: string, reviewId: string): Promise<void> {
 		const review = await this.reviewRepository.findOne({
 			where: { id: reviewId },
@@ -135,9 +114,6 @@ export class ReviewService {
 		await this.reviewRepository.remove(review);
 	}
 
-	/**
-	 * Lấy danh sách reviews của 1 sản phẩm (public)
-	 */
 	async getProductReviews(
 		productId: string,
 		page: number = 1,
@@ -147,16 +123,14 @@ export class ReviewService {
 	): Promise<{ reviews: ReviewRes[]; total: number; page: number; totalPages: number }> {
 		const skip = (page - 1) * limit;
 
-		// Build where clause
 		const where: any = {
 			productId,
-			status: ReviewStatus.APPROVED, // Chỉ hiển thị review đã duyệt
+			status: ReviewStatus.APPROVED,
 		};
 		if (rating) {
 			where.rating = rating;
 		}
 
-		// Build order clause
 		let order: any = {};
 		switch (sortBy) {
 			case "newest":
@@ -192,9 +166,6 @@ export class ReviewService {
 		};
 	}
 
-	/**
-	 * Lấy thống kê reviews của sản phẩm
-	 */
 	async getProductReviewStats(productId: string): Promise<ReviewStatsRes> {
 		const reviews = await this.reviewRepository.find({
 			where: {
@@ -219,15 +190,12 @@ export class ReviewService {
 
 		return {
 			totalReviews,
-			averageRating: Math.round(averageRating * 10) / 10, // Round to 1 decimal
+			averageRating: Math.round(averageRating * 10) / 10,
 			ratingDistribution,
 			verifiedPurchasePercentage: Math.round(verifiedPurchasePercentage),
 		};
 	}
 
-	/**
-	 * Lấy reviews của user hiện tại
-	 */
 	async getMyReviews(
 		userId: string,
 		page: number = 1,
@@ -251,13 +219,9 @@ export class ReviewService {
 		};
 	}
 
-	/**
-	 * Lấy danh sách sản phẩm user đã mua nhưng chưa review
-	 */
 	async getProductsToReview(
 		userId: string,
 	): Promise<{ productId: string; productName: string; productImage?: string; orderId: string; orderDate: Date }[]> {
-		// 1. Lấy tất cả order items của user đã thanh toán
 		const orderItems = await this.orderItemRepository
 			.createQueryBuilder("orderItem")
 			.innerJoin("orderItem.order", "order")
@@ -273,7 +237,6 @@ export class ReviewService {
 			])
 			.getRawMany();
 
-		// 2. Lấy danh sách product đã review
 		const reviewedProductIds = await this.reviewRepository
 			.createQueryBuilder("review")
 			.where("review.userId = :userId", { userId })
@@ -281,7 +244,6 @@ export class ReviewService {
 			.getRawMany()
 			.then((results) => results.map((r) => r.review_productId));
 
-		// 3. Filter những product chưa review
 		const productsToReview = orderItems
 			.filter((item) => !reviewedProductIds.includes(item.productId))
 			.map((item) => ({
@@ -292,15 +254,11 @@ export class ReviewService {
 				orderDate: item.orderDate,
 			}));
 
-		// 4. Remove duplicates (cùng 1 product)
 		const uniqueProducts = Array.from(new Map(productsToReview.map((item) => [item.productId, item])).values());
 
 		return uniqueProducts;
 	}
 
-	/**
-	 * ADMIN: Lấy tất cả reviews (filter theo status)
-	 */
 	async getAllReviews(
 		page: number = 1,
 		limit: number = 20,
@@ -333,9 +291,6 @@ export class ReviewService {
 		};
 	}
 
-	/**
-	 * ADMIN: Duyệt/từ chối review
-	 */
 	async adminReviewAction(reviewId: string, adminId: string, data: AdminReviewActionReq): Promise<ReviewRes> {
 		const review = await this.reviewRepository.findOne({
 			where: { id: reviewId },
@@ -357,9 +312,6 @@ export class ReviewService {
 		return new ReviewRes(review);
 	}
 
-	/**
-	 * ADMIN: Xóa review
-	 */
 	async adminDeleteReview(reviewId: string): Promise<void> {
 		const review = await this.reviewRepository.findOne({
 			where: { id: reviewId },
@@ -371,9 +323,6 @@ export class ReviewService {
 		await this.reviewRepository.remove(review);
 	}
 
-	/**
-	 * Like/Unlike review
-	 */
 	async likeReview(reviewId: string, action: "like" | "dislike" | "remove"): Promise<ReviewRes> {
 		const review = await this.reviewRepository.findOne({
 			where: { id: reviewId },
@@ -388,8 +337,6 @@ export class ReviewService {
 		} else if (action === "dislike") {
 			review.dislikeCount += 1;
 		} else if (action === "remove") {
-			// Logic để remove like/dislike (cần thêm bảng ReviewLikes để track chính xác)
-			// Tạm thời giảm 1
 			if (review.likeCount > 0) review.likeCount -= 1;
 		}
 
@@ -398,11 +345,7 @@ export class ReviewService {
 		return new ReviewRes(review);
 	}
 
-	// ==================== PRIVATE METHODS ====================
 
-	/**
-	 * Kiểm tra user đã mua sản phẩm chưa
-	 */
 	private async checkUserPurchasedProduct(userId: string, productId: string): Promise<boolean> {
 		const orderItem = await this.orderItemRepository
 			.createQueryBuilder("orderItem")
@@ -415,31 +358,23 @@ export class ReviewService {
 		return !!orderItem;
 	}
 
-	/**
-	 * Validate review data
-	 */
 	private validateReviewData(data: Partial<CreateReviewReq>): void {
-		// Rating phải từ 1-5
 		if (data.rating && (data.rating < 1 || data.rating > 5)) {
 			throw new ApiException(ErrorCode.BAD_REQUEST, "Rating phải từ 1-5 sao");
 		}
 
-		// Title tối thiểu 5 ký tự nếu có
 		if (data.title && data.title.trim().length < 5) {
 			throw new ApiException(ErrorCode.BAD_REQUEST, "Tiêu đề phải có ít nhất 5 ký tự");
 		}
 
-		// Comment tối thiểu 10 ký tự nếu có
 		if (data.comment && data.comment.trim().length < 10) {
 			throw new ApiException(ErrorCode.BAD_REQUEST, "Nhận xét phải có ít nhất 10 ký tự");
 		}
 
-		// Phải có ít nhất title hoặc comment
 		if (!data.title && !data.comment) {
 			throw new ApiException(ErrorCode.BAD_REQUEST, "Vui lòng nhập tiêu đề hoặc nhận xét");
 		}
 
-		// Validate images URLs
 		if (data.images && data.images.length > 0) {
 			for (const img of data.images) {
 				if (!this.isValidUrl(img)) {
@@ -451,7 +386,6 @@ export class ReviewService {
 			}
 		}
 
-		// Validate pros/cons
 		if (data.pros && data.pros.length > 10) {
 			throw new ApiException(ErrorCode.BAD_REQUEST, "Tối đa 10 ưu điểm");
 		}
@@ -460,9 +394,6 @@ export class ReviewService {
 		}
 	}
 
-	/**
-	 * Validate URL
-	 */
 	private isValidUrl(url: string): boolean {
 		try {
 			new URL(url);

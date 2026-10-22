@@ -5,9 +5,8 @@ import { User } from "./User";
 import { Product } from "./Product";
 
 @Entity("wishlists")
-@Unique(["userId", "productId"]) // Một user chỉ có thể thêm một sản phẩm vào wishlist một lần
+@Unique(["userId", "productId"])
 export class Wishlist extends AbstractEntity {
-	// Relations
 	@ManyToOne(() => User, (user) => user.wishlists)
 	@JoinColumn({ name: "userId" })
 	user!: User;
@@ -23,5 +22,5 @@ export class Wishlist extends AbstractEntity {
 	productId!: string;
 
 	@Column({ type: "text", nullable: true })
-	notes?: string; // Ghi chú cá nhân về sản phẩm
+	notes?: string;
 }

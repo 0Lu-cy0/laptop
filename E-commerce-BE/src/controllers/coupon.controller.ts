@@ -12,7 +12,6 @@ export class CouponController {
 		this.couponService = new CouponService();
 	}
 
-	// Get all coupons with pagination and filtering
 	getAllCoupons = asyncHandler(async (req: Request, res: Response) => {
 		const query = new CouponQueryReq(req.query);
 		const { coupons, totalCount } = await this.couponService.getAllCoupons(query);
@@ -23,7 +22,6 @@ export class CouponController {
 		res.status(200).json(apiResponse);
 	});
 
-	// Get coupon by ID
 	getCouponById = asyncHandler(async (req: Request, res: Response) => {
 		const { id } = req.params;
 		const coupon = await this.couponService.getCouponById(id);
@@ -32,7 +30,6 @@ export class CouponController {
 		res.status(200).json(apiResponse);
 	});
 
-	// Create new coupon
 	createCoupon = asyncHandler(async (req: Request, res: Response) => {
 		const createReq = new CreateCouponReq(req.body);
 		const coupon = await this.couponService.createCoupon(createReq);
@@ -41,7 +38,6 @@ export class CouponController {
 		res.status(201).json(apiResponse);
 	});
 
-	// Update coupon
 	updateCoupon = asyncHandler(async (req: Request, res: Response) => {
 		const { id } = req.params;
 		const updateReq = new UpdateCouponReq(req.body);
@@ -51,7 +47,6 @@ export class CouponController {
 		res.status(200).json(apiResponse);
 	});
 
-	// Delete coupon
 	deleteCoupon = asyncHandler(async (req: Request, res: Response) => {
 		const { id } = req.params;
 		await this.couponService.deleteCoupon(id);
@@ -60,14 +55,12 @@ export class CouponController {
 		res.status(200).json(apiResponse);
 	});
 
-	// Get available coupons for users (public)
 	getAvailableCoupons = asyncHandler(async (req: Request, res: Response) => {
 		const coupons = await this.couponService.getAvailableCoupons();
 		const apiResponse = ApiResponse.success(coupons, "Available coupons retrieved successfully");
 		res.status(200).json(apiResponse);
 	});
 
-	// Validate coupon (existing method)
 	validateCoupon = asyncHandler(async (req: Request, res: Response) => {
 		const { code, orderAmount } = req.query;
 		const userId = (req as any).user?.id;
@@ -83,7 +76,6 @@ export class CouponController {
 		res.status(200).json(apiResponse);
 	});
 
-	// Apply coupon (existing method)
 	applyCoupon = asyncHandler(async (req: Request, res: Response) => {
 		const { code } = req.params;
 		const { orderNumber } = req.body;
@@ -95,7 +87,6 @@ export class CouponController {
 		res.status(200).json(apiResponse);
 	});
 
-	// Remove coupon (existing method)
 	removeCoupon = asyncHandler(async (req: Request, res: Response) => {
 		const { orderNumber } = req.body;
 		const userId = (req as any).user?.id;
@@ -106,7 +97,6 @@ export class CouponController {
 		res.status(200).json(apiResponse);
 	});
 
-	// Get suggested coupons for order
 	getSuggestedCoupons = asyncHandler(async (req: Request, res: Response) => {
 		const userId = (req as any).user?.id;
 		const { orderTotal, items } = req.body;

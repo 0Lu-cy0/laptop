@@ -39,13 +39,13 @@ import toast from "react-hot-toast";
 import { useAuth } from "../../contexts/AuthContext";
 import { tokens } from "../../theme/tokens";
 
-/** Sao đánh giá ăn token warning (SPEC 3.3) thay cho vàng mặc định của MUI Rating. */
+
 const ratingSx = {
 	"& .MuiRating-iconFilled": { color: "warning.main" },
 	"& .MuiRating-iconHover": { color: "warning.dark" },
 };
 
-/** Nâng thẻ nhẹ khi hover — chỉ khi người dùng không chọn giảm chuyển động. */
+
 const interactiveCardSx = {
 	transition: "box-shadow var(--transition-fast), transform var(--transition-fast)",
 	"@media (prefers-reduced-motion: no-preference)": {
@@ -53,7 +53,7 @@ const interactiveCardSx = {
 	},
 };
 
-/** Hàng thông số: nền hover nhẹ để dễ quét mắt, chuyển màu theo token transition. */
+
 const specRowSx = {
 	display: "flex",
 	justifyContent: "space-between",
@@ -65,7 +65,7 @@ const specRowSx = {
 	"&:hover": { bgcolor: "action.hover" },
 };
 
-/** Nút CTA: nhấc 1px khi hover (transform rẻ, không chặn/không làm chậm thao tác bấm). */
+
 const ctaButtonSx = {
 	flex: 1,
 	transition: "transform var(--transition-fast), box-shadow var(--transition-fast)",
@@ -104,7 +104,7 @@ const ProductDetailPage: React.FC = () => {
 	const [quantity, setQuantity] = useState(1);
 	const [tabValue, setTabValue] = useState(0);
 
-	// Review states
+	
 	const [reviews, setReviews] = useState<Review[]>([]);
 	const [reviewStats, setReviewStats] = useState<ReviewStats | null>(null);
 	const [reviewsLoading, setReviewsLoading] = useState(false);
@@ -113,12 +113,12 @@ const ProductDetailPage: React.FC = () => {
 	const [reviewFilter, setReviewFilter] = useState<number | undefined>(undefined);
 	const [reviewSort, setReviewSort] = useState<"newest" | "oldest" | "highest" | "lowest" | "helpful">("newest");
 
-	// Scroll to top khi vào trang (tắt cuộn mượt khi người dùng chọn giảm chuyển động)
+	
 	useEffect(() => {
 		window.scrollTo({ top: 0, behavior: prefersReducedMotion ? "auto" : "smooth" });
 	}, [id, prefersReducedMotion]);
 
-	// Load reviews khi tab = 2 (Reviews)
+	
 	useEffect(() => {
 		if (tabValue === 2 && id) {
 			loadReviews();
@@ -153,7 +153,7 @@ const ProductDetailPage: React.FC = () => {
 	const handleLikeReview = async (reviewId: string, action: "like" | "dislike" | "remove") => {
 		try {
 			await reviewService.likeReview(reviewId, action);
-			loadReviews(); // Reload để cập nhật like count
+			loadReviews(); 
 		} catch (error: any) {
 			toast.error("Lỗi khi thao tác");
 		}
@@ -168,9 +168,9 @@ const ProductDetailPage: React.FC = () => {
 	const handleBuyNow = async () => {
 		if (laptop) {
 			try {
-				// Thêm vào giỏ hàng và tự động chọn sản phẩm
+				
 				await addToCartAndSelect(laptop.id, quantity);
-				// Chuyển đến trang giỏ hàng
+				
 				navigate("/cart");
 			} catch (error) {
 				console.error("Error in buy now:", error);
@@ -192,11 +192,11 @@ const ProductDetailPage: React.FC = () => {
 	};
 
 
-	// Dữ liệu THẬT từ detail response GET /api/products/:id (không còn mock).
+	
 	const hasText = (v?: string | number | null) =>
 		typeof v === "string" ? v.trim().length > 0 : v != null && String(v).trim().length > 0;
 
-	/** Ảnh gallery: images[] (sắp theo sortOrder) → thumbnailImage → placeholder. */
+	
 	const galleryImages: string[] = (() => {
 		const imgs = (laptop?.images ?? [])
 			.filter((img) => typeof img?.imageUrl === "string" && img.imageUrl.trim().length > 0)
@@ -211,7 +211,7 @@ const ProductDetailPage: React.FC = () => {
 	const descriptionBlocks = fullDescription ? fullDescription.split("\n\n") : [];
 	const summaryBlock = descriptionBlocks.length > 0 ? descriptionBlocks[0] : "";
 
-	/** Tóm tắt cạnh giá: khối đầu của description, cắt ~200 ký tự tại biên từ. */
+	
 	const shortSummary = (() => {
 		if (!summaryBlock) return "";
 		if (summaryBlock.length <= 200) return summaryBlock;
@@ -220,7 +220,7 @@ const ProductDetailPage: React.FC = () => {
 		return (lastSpace > 0 ? cut.slice(0, lastSpace) : cut) + "…";
 	})();
 
-	/** Trọng lượng: JSON thực tế trả chuỗi decimal ("1.70") — xử lý phòng thủ cả number lẫn string. */
+	
 	const weightText: string | null = (() => {
 		if (laptop?.weight == null) return null;
 		const w = Number(laptop.weight);
@@ -232,7 +232,7 @@ const ProductDetailPage: React.FC = () => {
 		.filter((v): v is string => typeof v === "string" && v.trim().length > 0)
 		.join(" · ");
 
-	/** "Thông số cơ bản" cạnh giá — chỉ giữ hàng có dữ liệu thật. */
+	
 	const basicSpecs: { label: string; value: string }[] = [
 		{ label: "CPU:", value: laptop?.processor ?? "" },
 		{ label: "RAM:", value: laptop?.ram ?? "" },
@@ -240,7 +240,7 @@ const ProductDetailPage: React.FC = () => {
 		{ label: "Màn hình:", value: screenDisplay },
 	].filter((spec) => hasText(spec.value));
 
-	/** "Đặc điểm nổi bật" — chỉ giữ ý có dữ liệu từ cột typed của chính sản phẩm. */
+	
 	const highlightPoints: string[] = [
 		laptop?.processor ? `Hiệu năng mạnh mẽ với chip ${laptop.processor}` : null,
 		laptop?.ram ? `Bộ nhớ RAM ${laptop.ram} cho đa nhiệm mượt mà` : null,
@@ -249,7 +249,7 @@ const ProductDetailPage: React.FC = () => {
 		laptop?.graphics ? `Card đồ họa ${laptop.graphics}` : null,
 	].filter((x): x is string => x !== null);
 
-	/** Tab "Thông số kỹ thuật": mảng định nghĩa có thứ tự, ẩn ô trống (Pin bỏ — API không trả). */
+	
 	const specRows: { label: string; value: string }[] = [
 		{ label: "Bộ xử lý", value: laptop?.processor ?? "" },
 		{ label: "Bộ nhớ RAM", value: laptop?.ram ?? "" },
@@ -262,7 +262,7 @@ const ProductDetailPage: React.FC = () => {
 		{ label: "Trọng lượng", value: weightText ?? "" },
 	].filter((row) => hasText(row.value));
 
-	/** Render description thật (8 mục + FAQ) theo dấu phân đoạn \n\n / \n của seed; đường lui pre-line. */
+	
 	const renderDescriptionBlocks = (): React.ReactNode => {
 		if (!fullDescription) return null;
 		try {
@@ -310,7 +310,7 @@ const ProductDetailPage: React.FC = () => {
 					return;
 				}
 				if (lines.length > 1) {
-					// Lọc bỏ dòng meta trỏ tới khối specifications (API không trả trường này)
+					
 					const rows = lines
 						.filter((l) => !l.startsWith("Thông số kỹ thuật: Xem khối specifications"))
 						.map((line) => {
@@ -390,7 +390,6 @@ const ProductDetailPage: React.FC = () => {
 		<Layout>
 			<Container maxWidth="lg" sx={{ py: 6, minHeight: "calc(100vh - 64px - 200px)" }}>
 				<Grid container spacing={4}>
-					{/* Product Images */}
 					<Grid item xs={12} md={6}>
 						<Paper sx={{ p: 2, borderRadius: "var(--radius-lg)", overflow: "hidden" }}>
 							<Swiper
@@ -431,7 +430,6 @@ const ProductDetailPage: React.FC = () => {
 						</Paper>
 					</Grid>
 
-					{/* Product Info */}
 					<Grid item xs={12} md={6}>
 						<Box sx={{ position: "sticky", top: 20 }}>
 							<Typography variant="h4" component="h1" gutterBottom>
@@ -455,8 +453,8 @@ const ProductDetailPage: React.FC = () => {
 									variant="h4"
 									sx={{
 										fontWeight: "bold",
-										// Có khuyến mãi: giá bán ăn token accent (SPEC quyết định 11);
-										// không khuyến mãi: primary của palette.
+										
+										
 										color: laptop?.discountPrice
 											? tokens.colors.accent.main
 											: "primary.main",
@@ -509,7 +507,6 @@ const ProductDetailPage: React.FC = () => {
 								</Box>
 							)}
 
-							{/* Quantity Selector */}
 							<Box sx={{ mb: 3, display: "flex", alignItems: "center", gap: 2 }}>
 								<Typography variant="subtitle1">Số lượng:</Typography>
 								<Box
@@ -553,7 +550,6 @@ const ProductDetailPage: React.FC = () => {
 								</Typography>
 							</Box>
 
-							{/* Action Buttons */}
 							<Box sx={{ display: "flex", gap: 2, mb: 3 }}>
 								<Button
 									variant="outlined"
@@ -605,7 +601,6 @@ const ProductDetailPage: React.FC = () => {
 					</Grid>
 				</Grid>
 
-				{/* Product Details Tabs */}
 				<Box sx={{ mt: 6 }}>
 					<Paper sx={{ width: "100%" }}>
 						<Box sx={{ borderBottom: 1, borderColor: "divider" }}>
@@ -649,7 +644,6 @@ const ProductDetailPage: React.FC = () => {
 							</Grid>
 						</TabPanel>
 						<TabPanel value={tabValue} index={2}>
-							{/* Review Stats */}
 							{reviewStats && (
 								<Box sx={{ mb: 4 }}>
 									<Grid container spacing={3}>
@@ -696,7 +690,7 @@ const ProductDetailPage: React.FC = () => {
 																mx: -1,
 																borderRadius: "var(--radius-sm)",
 																cursor: "pointer",
-																// Hàng đang được chọn làm bộ lọc nổi rõ bằng nền tint primary
+																
 																bgcolor:
 																	reviewFilter === star
 																		? tokens.colors.primary.bg
@@ -793,7 +787,6 @@ const ProductDetailPage: React.FC = () => {
 								</Box>
 							)}
 
-							{/* Filter & Sort */}
 							<Box
 								sx={{
 									display: "flex",
@@ -838,7 +831,6 @@ const ProductDetailPage: React.FC = () => {
 								</Box>
 							</Box>
 
-							{/* Write Review Button */}
 							{user && (
 								<Box sx={{ mb: 3 }}>
 									<Button
@@ -852,7 +844,6 @@ const ProductDetailPage: React.FC = () => {
 								</Box>
 							)}
 
-							{/* Reviews List */}
 							{reviewsLoading ? (
 								<Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
 									<CircularProgress />
@@ -884,8 +875,8 @@ const ProductDetailPage: React.FC = () => {
 															width: 48,
 															height: 48,
 															borderRadius: "50%",
-															// Chữ trắng trên primary.main đạt 5.17:1; primary.light
-															// chỉ làm nền đổ khối theo SPEC nên không dùng ở đây.
+															
+															
 															bgcolor: "primary.main",
 															display: "flex",
 															alignItems: "center",
@@ -1064,7 +1055,6 @@ const ProductDetailPage: React.FC = () => {
 										</Card>
 									))}
 
-									{/* Pagination */}
 									{reviewTotalPages > 1 && (
 										<Box sx={{ display: "flex", justifyContent: "center", mt: 3 }}>
 											<Button

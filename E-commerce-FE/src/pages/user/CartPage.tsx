@@ -21,7 +21,7 @@ import { useCart } from "../../contexts/CartContext";
 import { useNavigate } from "react-router-dom";
 
 const CartPage: React.FC = () => {
-	// Scroll to top on mount
+	
 	useEffect(() => {
 		window.scrollTo({ top: 0, behavior: "smooth" });
 	}, []);
@@ -40,7 +40,7 @@ const CartPage: React.FC = () => {
 	} = useCart();
 	const navigate = useNavigate();
 
-	// Discount state
+	
 	const [discountCode, setDiscountCode] = useState("");
 	const [discount, setDiscount] = useState(0);
 	const [discountMessage, setDiscountMessage] = useState("");
@@ -54,7 +54,7 @@ const CartPage: React.FC = () => {
 		}).format(numPrice);
 	};
 
-	// Mock function to apply discount code
+	
 	const applyDiscountCode = async () => {
 		if (!discountCode.trim()) {
 			setDiscountMessage("Vui lòng nhập mã giảm giá");
@@ -63,13 +63,13 @@ const CartPage: React.FC = () => {
 
 		setIsApplyingDiscount(true);
 
-		// Simulate API call
+		
 		setTimeout(() => {
-			// Mock discount validation
+			
 			const discountCodes = {
-				WELCOME10: 10, // 10% discount
-				SAVE50K: 50000, // 50K VND discount
-				NEWUSER: 15, // 15% discount
+				WELCOME10: 10, 
+				SAVE50K: 50000, 
+				NEWUSER: 15, 
 			};
 
 			const code = discountCode.toUpperCase();
@@ -90,16 +90,16 @@ const CartPage: React.FC = () => {
 		}, 1000);
 	};
 
-	// Calculate final price after discount
+	
 	const calculateFinalPrice = () => {
 		const originalPrice = getSelectedTotalPrice();
 		if (discount === 0) return originalPrice;
 
 		if (discount < 100) {
-			// Percentage discount
+			
 			return originalPrice - (originalPrice * discount) / 100;
 		} else {
-			// Fixed amount discount
+			
 			return Math.max(0, originalPrice - discount);
 		}
 	};
@@ -132,7 +132,6 @@ const CartPage: React.FC = () => {
 					Giỏ hàng ({cart.items.length} sản phẩm)
 				</Typography>
 
-				{/* Header controls */}
 				<Box sx={{ mb: 3, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
 					<FormControlLabel
 						control={
@@ -288,7 +287,6 @@ const CartPage: React.FC = () => {
 								<Typography>Miễn phí</Typography>
 							</Box>
 
-							{/* Discount Code Section */}
 							<Box sx={{ my: 2 }}>
 								<Typography variant="subtitle2" sx={{ mb: 1 }}>
 									Mã giảm giá
@@ -369,7 +367,7 @@ const CartPage: React.FC = () => {
 								disabled={getSelectedTotalItems() === 0}
 								onClick={() => {
 									if (getSelectedTotalItems() > 0) {
-										// Pass selected items to checkout page
+										
 										navigate("/checkout", {
 											state: {
 												selectedItems: cart.items.filter((item) =>
@@ -399,7 +397,7 @@ const CartPage: React.FC = () => {
 								disabled={getSelectedTotalItems() === 0}
 								onClick={() => {
 									if (getSelectedTotalItems() > 0) {
-										// Chuyển đến trang checkout với sản phẩm đã chọn
+										
 										navigate("/checkout");
 									}
 								}}

@@ -1,4 +1,3 @@
-// Basic interfaces for TypeORM entities
 export interface IUser {
   id?: string;
   name: string;

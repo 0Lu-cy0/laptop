@@ -140,7 +140,7 @@ const RegisterPage: React.FC = () => {
 				navigate("/login");
 			}
 		} catch (error: any) {
-			// Handle both success: false in response and HTTP error responses
+			
 			const errorMessage = error.response?.data?.message || error.message || "Đăng ký thất bại";
 			toast.error(errorMessage);
 			console.error("Registration error:", error.response?.data || error);

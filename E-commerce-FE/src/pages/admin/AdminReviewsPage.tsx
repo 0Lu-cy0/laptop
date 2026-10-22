@@ -51,7 +51,7 @@ const AdminReviewsPage: React.FC = () => {
 	const [total, setTotal] = useState(0);
 	const [statusFilter, setStatusFilter] = useState<string>("ALL");
 
-	// Action dialog
+	
 	const [actionDialogOpen, setActionDialogOpen] = useState(false);
 	const [selectedReview, setSelectedReview] = useState<Review | null>(null);
 	const [actionStatus, setActionStatus] = useState<"APPROVED" | "REJECTED">("APPROVED");
@@ -120,8 +120,8 @@ const AdminReviewsPage: React.FC = () => {
 		}
 	};
 
-	// Nền tint trạng thái: alpha của *.main (token) thay cho *.light đặc —
-	// trạng thái vẫn có Chip + nhãn chữ đi kèm, không chỉ phân biệt bằng màu.
+	
+	
 	const getStatusBg = (theme: Theme, status: string) => {
 		switch (status) {
 			case "APPROVED":
@@ -207,7 +207,6 @@ const AdminReviewsPage: React.FC = () => {
 													"&:hover": { bgcolor: "action.hover" },
 												})}
 											>
-												{/* Product */}
 												<TableCell>
 													<Box
 														sx={{
@@ -252,7 +251,6 @@ const AdminReviewsPage: React.FC = () => {
 													</Box>
 												</TableCell>
 
-												{/* User */}
 												<TableCell>
 													<Box
 														sx={{
@@ -285,12 +283,10 @@ const AdminReviewsPage: React.FC = () => {
 													</Box>
 												</TableCell>
 
-												{/* Rating */}
 												<TableCell>
 													<Rating value={review.rating} readOnly size="small" />
 												</TableCell>
 
-												{/* Content */}
 												<TableCell>
 													{review.title && (
 														<Typography
@@ -316,10 +312,8 @@ const AdminReviewsPage: React.FC = () => {
 													)}
 												</TableCell>
 
-												{/* Status */}
 												<TableCell>{getStatusChip(review.status)}</TableCell>
 
-												{/* Date */}
 												<TableCell>
 													<Typography variant="caption">
 														{new Date(review.createdAt).toLocaleDateString(
@@ -328,7 +322,6 @@ const AdminReviewsPage: React.FC = () => {
 													</Typography>
 												</TableCell>
 
-												{/* Actions */}
 												<TableCell align="center">
 													<Stack
 														direction="row"
@@ -438,7 +431,6 @@ const AdminReviewsPage: React.FC = () => {
 					</>
 				)}
 
-				{/* Action Dialog */}
 				<Dialog open={actionDialogOpen} onClose={() => setActionDialogOpen(false)} maxWidth="sm" fullWidth>
 					<DialogTitle>
 						{actionStatus === "APPROVED" ? "Duyệt đánh giá" : "Từ chối đánh giá"}

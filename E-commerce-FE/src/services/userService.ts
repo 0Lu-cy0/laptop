@@ -26,7 +26,7 @@ export interface UserReview {
 export const userService = {
 	getMyProfile: async (): Promise<User> => {
 		const response = await api.get("/users/myprofile");
-		// Handle the nested response structure: data.data.user
+		
 		return response.data.data.user;
 	},
 
@@ -93,7 +93,7 @@ export const userService = {
 		return response.data.data;
 	},
 
-	// Admin methods
+	
 	getAllUsers: async (params?: {
 		page?: number;
 		limit?: number;

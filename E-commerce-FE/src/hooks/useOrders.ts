@@ -21,16 +21,15 @@ export const useOrders = (isAdmin = false) => {
 				setTotalPages(response.pagination?.totalPages || 1);
 				setTotal(response.pagination?.total || response.orders.length);
 			} else {
-				// For user orders, use getMyOrders which returns data.orders and data.pagination
+				
 				const myOrdersResponse = await orderService.getMyOrders(params);
-				console.log("My orders response:", myOrdersResponse);
 
 				if (myOrdersResponse.orders) {
 					setOrders(myOrdersResponse.orders);
 					setTotal(myOrdersResponse.pagination?.total || myOrdersResponse.orders.length);
 					setTotalPages(myOrdersResponse.pagination?.totalPages || 1);
 				} else if (Array.isArray(myOrdersResponse)) {
-					// Fallback for direct array response
+					
 					setOrders(myOrdersResponse);
 					setTotal(myOrdersResponse.length);
 					setTotalPages(1);
