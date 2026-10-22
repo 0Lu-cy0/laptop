@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Layout, Button, Badge, Dropdown, Input, Space, Typography, Avatar, Divider, Row, Col } from "antd";
-import SearchIcon from "@mui/icons-material/Search";
+import { Layout, Button, Badge, Dropdown, Space, Typography, Avatar, Divider, Row, Col } from "antd";
 import ShoppingCartIcon from "@mui/icons-material/ShoppingCart";
 import PersonIcon from "@mui/icons-material/Person";
 import LogoutIcon from "@mui/icons-material/Logout";
@@ -14,6 +13,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { useAuth } from "../../contexts/AuthContext";
 import { useCart } from "../../contexts/CartContext";
 import { useNavigate, useLocation } from "react-router-dom";
+import { categoryService, Category } from "../../services/categoryService";
 import { colors, gradients, shadows, transitions } from "../../theme/tokens";
 
 const { Header: AntHeader } = Layout;
@@ -28,8 +28,14 @@ const Header: React.FC<HeaderProps> = ({ onMenuToggle, showMenuButton }) => {
 	const { getTotalItems } = useCart();
 	const navigate = useNavigate();
 	const location = useLocation();
-	const [searchFocused, setSearchFocused] = useState(false);
-	const [searchValue, setSearchValue] = useState("");
+	const [categories, setCategories] = useState<Category[]>([]);
+
+	useEffect(() => {
+		categoryService
+			.getAllCategories()
+			.then((list) => setCategories(list.filter((c) => c.isActive).slice(0, 3)))
+			.catch(() => {});
+	}, []);
 	const [scrolled, setScrolled] = useState(false);
 	const shouldReduceMotion = useReducedMotion();
 
@@ -57,14 +63,14 @@ const Header: React.FC<HeaderProps> = ({ onMenuToggle, showMenuButton }) => {
 				behavior: shouldReduceMotion ? "auto" : "smooth",
 			});
 		} else {
-			navigate("/", { state: { scrollToProducts: true } });
+			navigate("/", { state: { scrollToProducts: Date.now() } });
 		}
 	};
 
-	const handleSearch = (value: string) => {
-		if (value.trim()) {
-			navigate(`/products?search=${encodeURIComponent(value)}`);
-		}
+	const currentCategory = new URLSearchParams(location.search).get("category") || "";
+
+	const handleCategoryClick = (categoryId: string) => {
+		navigate(`/?category=${categoryId}`, { state: { scrollToProducts: Date.now() } });
 	};
 
 	const handleLogout = () => {
@@ -159,6 +165,7 @@ const Header: React.FC<HeaderProps> = ({ onMenuToggle, showMenuButton }) => {
 			>
 				<div
 					style={{
+						position: "relative",
 						width: "100%",
 						display: "flex",
 						alignItems: "center",
@@ -227,7 +234,7 @@ const Header: React.FC<HeaderProps> = ({ onMenuToggle, showMenuButton }) => {
 
 					<div
 						className="desktop-nav"
-						style={{ display: "flex", alignItems: "center", marginLeft: "8px" }}
+						style={{ position: "absolute", left: "50%", transform: "translateX(-50%)", display: "flex", alignItems: "center" }}
 					>
 						<Space size="small">
 							<Button
@@ -266,45 +273,27 @@ const Header: React.FC<HeaderProps> = ({ onMenuToggle, showMenuButton }) => {
 							>
 								Sản phẩm
 							</Button>
+							{categories.map((cat) => (
+								<Button
+									key={cat.id}
+									type="text"
+									onClick={() => handleCategoryClick(cat.id)}
+									className="hdr-nav-btn"
+									style={{
+										color: currentCategory === cat.id ? colors.primary.main : colors.text.secondary,
+										height: "36px",
+										borderRadius: "8px",
+										padding: "0 14px",
+										fontWeight: currentCategory === cat.id ? 600 : 500,
+										fontSize: "14px",
+										display: "flex",
+										alignItems: "center",
+									}}
+								>
+									{cat.name}
+								</Button>
+							))}
 						</Space>
-					</div>
-
-					<div style={{ flex: "1 1 auto", minWidth: 0, maxWidth: "500px", marginLeft: "16px" }}>
-						<Space.Compact
-							style={{
-								width: "100%",
-								height: "40px",
-								borderRadius: "8px",
-								boxShadow: searchFocused ? shadows.md : undefined,
-								transition: `box-shadow ${transitions.css.fast}`,
-							}}
-						>
-							<Input
-								placeholder="Tìm kiếm laptop, thương hiệu, cấu hình..."
-								allowClear
-								size="large"
-								value={searchValue}
-								onChange={(e) => {
-									setSearchValue(e.target.value);
-									if (e.target.value === "") handleSearch("");
-								}}
-								onPressEnter={() => handleSearch(searchValue)}
-								onFocus={() => setSearchFocused(true)}
-								onBlur={() => setSearchFocused(false)}
-								style={{ height: "40px" }}
-							/>
-							<Button
-								type="primary"
-								aria-label="Tìm kiếm"
-								icon={<SearchIcon sx={{ fontSize: 20 }} />}
-								onClick={() => handleSearch(searchValue)}
-								style={{
-									background: gradients.primary,
-									border: "none",
-									height: "40px",
-								}}
-							/>
-						</Space.Compact>
 					</div>
 
 					<div

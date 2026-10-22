@@ -206,15 +206,35 @@ const HomePage: React.FC = () => {
 	const duration = (seconds: number) => (shouldReduceMotion ? 0 : seconds);
 	const [searchParams, setSearchParams] = useSearchParams();
 	const location = useLocation();
-	const didScrollToProducts = useRef(false);
+	const lastScrollNonce = useRef(0);
+	const didInitialScroll = useRef(false);
 
 	useEffect(() => {
-		if (didScrollToProducts.current) return;
+		const next = {
+			page: 1,
+			limit: 12,
+			categoryId: searchParams.get("category") || "",
+			brandId: searchParams.get("brand") || "",
+			search: searchParams.get("search") || "",
+			sortBy: searchParams.get("sortBy") || "createdAt",
+			sortOrder: searchParams.get("sortOrder") || "DESC",
+			minPrice: searchParams.get("minPrice") ? Number(searchParams.get("minPrice")) : undefined,
+			maxPrice: searchParams.get("maxPrice") ? Number(searchParams.get("maxPrice")) : undefined,
+		};
+		setFilters((prev) => {
+			const prevComparable = { ...prev, page: 1 };
+			return JSON.stringify(prevComparable) === JSON.stringify(next) ? prev : next;
+		});
+	}, [searchParams]);
+
+	useEffect(() => {
+		const nonce = (location.state as { scrollToProducts?: number } | null)?.scrollToProducts ?? 0;
 		const wantScroll =
-			location.pathname === "/products" ||
-			(location.state as { scrollToProducts?: boolean } | null)?.scrollToProducts;
+			(nonce !== 0 && nonce !== lastScrollNonce.current) ||
+			(location.pathname === "/products" && !didInitialScroll.current);
 		if (!wantScroll) return;
-		didScrollToProducts.current = true;
+		if (nonce !== 0) lastScrollNonce.current = nonce;
+		didInitialScroll.current = true;
 		const timer = setTimeout(() => {
 			document.getElementById("products-section")?.scrollIntoView({ behavior: "auto" });
 		}, 80);
