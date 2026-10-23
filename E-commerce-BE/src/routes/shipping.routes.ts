@@ -9,16 +9,16 @@ const router = Router();
 router.post(
 	"/calculate",
 	asyncHandler(async (req: Request, res: Response) => {
-		const { address, district, city, orderTotal } = req.body;
+		const { address, district, city, ward, orderTotal } = req.body;
 
 
-		if (!address || !district || !city || orderTotal === undefined) {
+		if (!address || !city || orderTotal === undefined) {
 			return res
 				.status(400)
 				.json(new ApiResponse(false, "Thiếu thông tin địa chỉ hoặc giá trị đơn hàng", 400));
 		}
 
-		const result = await shippingService.calculateShippingFromAddress(address, district, city, orderTotal);
+		const result = await shippingService.calculateShippingFromAddress(address, district ?? null, city, orderTotal, ward);
 
 
 		return res.status(200).json(new ApiResponse(true, "Tính phí ship thành công", 200, undefined, result));

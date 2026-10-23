@@ -22,6 +22,8 @@ export const getAllProducts = async (req: Request, res: Response) => {
 		isNewArrival,
 		isBestSeller,
 		search,
+		status,
+		includeAllStatuses,
 		sortField = "createdAt",
 		sortOrder = "DESC",
 		page = 1,
@@ -42,6 +44,12 @@ export const getAllProducts = async (req: Request, res: Response) => {
 		isNewArrival: isNewArrival === "true" ? true : isNewArrival === "false" ? false : undefined,
 		isBestSeller: isBestSeller === "true" ? true : isBestSeller === "false" ? false : undefined,
 		search: search as string,
+		// A13: lọc theo một trạng thái cụ thể hoặc lấy mọi trạng thái (admin).
+		// Giá trị status không thuộc enum thì bỏ qua (giữ hành vi mặc định).
+		status: Object.values(ProductStatus).includes(status as ProductStatus)
+			? (status as ProductStatus)
+			: undefined,
+		includeAllStatuses: includeAllStatuses === "true" ? true : undefined,
 	};
 
 	const sort: ProductSort = {

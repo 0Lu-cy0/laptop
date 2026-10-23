@@ -1,4 +1,6 @@
 import { v2 as cloudinary } from "cloudinary";
+import { ApiException } from "../exception/ApiException";
+import ErrorCode from "../exception/ErrorCode";
 import { Request } from "express";
 import fs from "fs";
 
@@ -78,7 +80,10 @@ export class UploadService {
 			if (file.path && fs.existsSync(file.path)) {
 				fs.unlinkSync(file.path);
 			}
-			throw new Error(`Image upload failed: ${error.message}`);
+			// D10: chỉ ghi nguyên nhân thật vào log server; client nhận lỗi
+			// chuẩn hoá, không lộ chi tiết nhà cung cấp (key/cấu hình).
+			console.error("Image upload failed:", error);
+			throw new ApiException(ErrorCode.UPLOAD_FAILED);
 		}
 	}
 
@@ -128,7 +133,9 @@ export class UploadService {
 					fs.unlinkSync(file.path);
 				}
 			});
-			throw new Error(`Multiple image upload failed: ${error.message}`);
+			if (error instanceof ApiException) throw error;
+			console.error("Multiple image upload failed:", error);
+			throw new ApiException(ErrorCode.UPLOAD_FAILED);
 		}
 	}
 

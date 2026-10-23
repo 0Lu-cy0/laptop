@@ -1,4 +1,4 @@
-import { Repository, Like } from "typeorm";
+import { Repository, Like, EntityManager } from "typeorm";
 import AppDataSource from "../config/database";
 import { Coupon, CouponType, CouponStatus } from "../entities/Coupon";
 import { CouponUsage } from "../entities/CouponUsage";
@@ -241,7 +241,7 @@ export class CouponService {
 		const coupon = await this.couponRepo.findOne({ where: { code } });
 		if (!coupon) throw new ApiException(ErrorCode.NOT_FOUND, "Coupon not found");
 
-		const order = await this.orderRepo.findOne({ where: { orderNumber } });
+		const order = await this.orderRepo.findOne({ where: { orderNumber }, relations: ["items"] });
 		if (!order) throw new ApiException(ErrorCode.ORDER_NOT_FOUND, "Order not found");
 
 		const validation = await this.validateCoupon(code, userId, Number(order.subtotalAmount), order.items || []);
@@ -294,6 +294,12 @@ export class CouponService {
 		const coupon = await this.couponRepo.findOne({ where: { id: couponId } });
 		if (!coupon) return;
 
+		// Idempotent: lượt dùng đã được ghi ngay trong transaction tạo đơn
+		// (recordCouponUsageInTransaction). Đường finalize sau thanh toán
+		// (MoMo callback / confirm-from-return) chỉ ghi cho đơn cũ chưa có dòng.
+		const existingUsage = await this.usageRepo.findOne({ where: { orderId } });
+		if (existingUsage) return;
+
 		const usage = this.usageRepo.create({
 			couponId: couponId,
 			userId: userId,
@@ -329,6 +335,63 @@ export class CouponService {
 		coupon.usedCount = Math.max(0, (coupon.usedCount || 0) - 1);
 		await this.couponRepo.save(coupon);
 
+	}
+
+	/**
+	 * Ghi lượt dùng coupon NGAY TRONG transaction tạo đơn (A6/H3): tăng
+	 * usedCount + tạo dòng coupon_usages bằng chính EntityManager của
+	 * transaction đó — đơn rollback thì lượt dùng cũng rollback, không còn
+	 * cảnh "đã trừ lượt nhưng không có dòng usage" như reserve cũ.
+	 * Kiểm tra lại usageLimit tại đây để hai request song song không cùng
+	 * lọt qua validate rồi cùng ghi vượt trần toàn cục.
+	 */
+	async recordCouponUsageInTransaction(
+		manager: EntityManager,
+		coupon: Coupon,
+		userId: string,
+		orderId: string,
+	): Promise<void> {
+		const couponRepo = manager.getRepository(Coupon);
+		const usageRepo = manager.getRepository(CouponUsage);
+
+		const freshCoupon = await couponRepo.findOne({ where: { id: coupon.id } });
+		if (!freshCoupon) return;
+
+		if (freshCoupon.usageLimit && (freshCoupon.usedCount || 0) >= freshCoupon.usageLimit) {
+			throw new ApiException(ErrorCode.COUPON_USAGE_LIMIT_EXCEEDED);
+		}
+
+		freshCoupon.usedCount = (freshCoupon.usedCount || 0) + 1;
+		await couponRepo.save(freshCoupon);
+
+		const usage = usageRepo.create({
+			couponId: freshCoupon.id,
+			userId,
+			orderId,
+			usedAt: new Date(),
+		});
+		await usageRepo.save(usage);
+	}
+
+	/**
+	 * Nhả lượt dùng khi đơn bị huỷ (mọi đường huỷ đều qua
+	 * OrderService.transitionOrderToCancelled): xoá dòng coupon_usages của
+	 * đơn và giảm usedCount tương ứng. Đơn tạo trước đợt sửa A6 chỉ có
+	 * reserve (usedCount đã tăng, chưa có dòng usage) -> không thấy dòng
+	 * thì giảm đúng 1 như cơ chế release cũ.
+	 */
+	async releaseCouponUsageForOrder(orderId: string, couponId: string): Promise<void> {
+		const coupon = await this.couponRepo.findOne({ where: { id: couponId } });
+		if (!coupon) return;
+
+		const usages = await this.usageRepo.find({ where: { orderId } });
+		if (usages.length > 0) {
+			await this.usageRepo.remove(usages);
+			coupon.usedCount = Math.max(0, (coupon.usedCount || 0) - usages.length);
+		} else {
+			coupon.usedCount = Math.max(0, (coupon.usedCount || 0) - 1);
+		}
+		await this.couponRepo.save(coupon);
 	}
 
 	async getSuggestedCoupons(

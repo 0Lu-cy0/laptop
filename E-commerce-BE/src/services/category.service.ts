@@ -1,6 +1,7 @@
 import { Repository } from "typeorm";
 import AppDataSource from "../config/database";
 import { Category } from "../entities/Category";
+import { Product } from "../entities/Product";
 import { ApiException } from "../exception/ApiException";
 import ErrorCode from "../exception/ErrorCode";
 
@@ -141,16 +142,18 @@ export class CategoryService {
 	async deleteCategory(id: string) {
 		const category = await this.getCategoryById(id);
 
-		const productCount = await this.categoryRepository
-			.createQueryBuilder("category")
-			.leftJoin("category.products", "products")
-			.where("category.id = :id", { id })
-			.getCount();
+		// Đếm sản phẩm thật thuộc danh mục. KHÔNG dùng QueryBuilder có
+		// leftJoin("category.products") + getCount(): phép join luôn sinh ít nhất
+		// 1 dòng (dòng danh mục với product = NULL) nên danh mục trống cũng bị
+		// đếm là 1 và mọi lần xoá đều bị chặn oan (lỗi A1).
+		const productCount = await AppDataSource.getRepository(Product).count({
+			where: { categoryId: id },
+		});
 
 		if (productCount > 0) {
 			throw new ApiException(
 				ErrorCode.CATEGORY_HAS_PRODUCTS,
-				"Cannot delete category with associated products",
+				`Cannot delete category with associated products (${productCount} product(s) still belong to this category)`,
 			);
 		}
 

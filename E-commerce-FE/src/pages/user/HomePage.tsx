@@ -260,11 +260,14 @@ const HomePage: React.FC = () => {
 		const updatedFilters = { ...filters, ...newFilters, page: 1 };
 		setFilters(updatedFilters);
 
-		
+		// Ghi URL bằng đúng tên tham số mà effect đồng bộ phía trên đọc vào
+		// (category/brand) — ghi categoryId/brandId như trước sẽ bị chính
+		// effect đó xoá ngay khi URL thay đổi.
+		const urlKeys: Record<string, string> = { categoryId: "category", brandId: "brand" };
 		const params = new URLSearchParams();
 		Object.entries(updatedFilters).forEach(([key, value]) => {
 			if (value && key !== "page" && key !== "limit") {
-				params.set(key, String(value));
+				params.set(urlKeys[key] || key, String(value));
 			}
 		});
 		setSearchParams(params);

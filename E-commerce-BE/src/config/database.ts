@@ -11,6 +11,7 @@ import { CartItem } from "../entities/CartItem";
 import { Order } from "../entities/Order";
 import { OrderItem } from "../entities/OrderItem";
 import { Review } from "../entities/Review";
+import { ReviewLike } from "../entities/ReviewLike";
 import { Address } from "../entities/Address";
 import { Wishlist } from "../entities/Wishlist";
 import { Coupon } from "../entities/Coupon";
@@ -40,6 +41,7 @@ export const AppDataSource = new DataSource({
 		Order,
 		OrderItem,
 		Review,
+		ReviewLike,
 		Address,
 		Wishlist,
 		Coupon,

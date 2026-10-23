@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
 	Paper,
 	Typography,
@@ -11,7 +11,9 @@ import {
 	Box,
 	Divider,
 } from "@mui/material";
-import { FilterList, Search, Sort, InfoOutlined } from "@mui/icons-material";
+import { FilterList, Search, Sort, FilterAlt } from "@mui/icons-material";
+import { categoryService } from "../../services/categoryService";
+import { Category, Brand } from "../../types";
 
 interface LaptopFiltersProps {
 	filters: {
@@ -25,6 +27,44 @@ interface LaptopFiltersProps {
 }
 
 const LaptopFilters: React.FC<LaptopFiltersProps> = ({ filters, onFiltersChange }) => {
+	const [categories, setCategories] = useState<Category[]>([]);
+	const [brands, setBrands] = useState<Brand[]>([]);
+	const [facetsLoading, setFacetsLoading] = useState(true);
+
+	useEffect(() => {
+		let cancelled = false;
+		(async () => {
+			try {
+				const [cats, brs] = await Promise.all([
+					categoryService.getAllCategories(),
+					categoryService.getAllBrands(),
+				]);
+				if (!cancelled) {
+					setCategories(Array.isArray(cats) ? cats : []);
+					// /brands trả { brands, pagination } thay vì mảng thuần.
+					setBrands(Array.isArray(brs) ? brs : ((brs as any)?.brands ?? []));
+				}
+			} catch {
+				// Không tải được danh mục/thương hiệu thì vẫn giữ lựa chọn
+				// "Tất cả" — các bộ lọc còn lại hoạt động bình thường.
+			} finally {
+				if (!cancelled) {
+					setFacetsLoading(false);
+				}
+			}
+		})();
+		return () => {
+			cancelled = true;
+		};
+	}, []);
+
+	const handleFacetChange = (field: "categoryId" | "brandId", value: string) => {
+		onFiltersChange({
+			...filters,
+			[field]: value,
+		});
+	};
+
 	const handleSearchChange = (event: React.ChangeEvent<HTMLInputElement>) => {
 		onFiltersChange({
 			...filters,
@@ -101,15 +141,48 @@ const LaptopFilters: React.FC<LaptopFiltersProps> = ({ filters, onFiltersChange 
 				</FormControl>
 			</Box>
 
-			<Box sx={{ display: "flex", alignItems: "flex-start", gap: 0.75 }}>
-				<InfoOutlined
-					fontSize="small"
-					aria-hidden="true"
-					sx={{ color: "text.secondary", mt: 0.25, flexShrink: 0 }}
-				/>
-				<Typography variant="body2" color="text.secondary">
-					Lọc theo danh mục và thương hiệu sẽ được bổ sung sau
+			<Divider sx={{ my: 2 }} />
+
+			<Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1.5 }}>
+				<FilterAlt color="primary" fontSize="small" aria-hidden="true" />
+				<Typography variant="subtitle1" component="h3">
+					Danh mục & thương hiệu
 				</Typography>
+			</Box>
+			<Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+				<FormControl size="small" fullWidth>
+					<InputLabel>Danh mục</InputLabel>
+					<Select
+						value={filters.categoryId}
+						onChange={(e) => handleFacetChange("categoryId", e.target.value)}
+						label="Danh mục"
+						disabled={facetsLoading}
+					>
+						<MenuItem value="">Tất cả danh mục</MenuItem>
+						{categories.map((category) => (
+							<MenuItem key={category.id} value={category.id}>
+								{category.name}
+							</MenuItem>
+						))}
+					</Select>
+				</FormControl>
+
+				<FormControl size="small" fullWidth>
+					<InputLabel>Thương hiệu</InputLabel>
+					<Select
+						value={filters.brandId}
+						onChange={(e) => handleFacetChange("brandId", e.target.value)}
+						label="Thương hiệu"
+						disabled={facetsLoading}
+					>
+						<MenuItem value="">Tất cả thương hiệu</MenuItem>
+						{brands.map((brand) => (
+							<MenuItem key={brand.id} value={brand.id}>
+								{brand.name}
+							</MenuItem>
+						))}
+					</Select>
+				</FormControl>
 			</Box>
 		</Paper>
 	);

@@ -20,6 +20,8 @@ import {
 	Collapse,
 	TextField,
 	CircularProgress,
+	Tabs,
+	Tab,
 } from "@mui/material";
 import {
 	ShoppingBag as ShoppingBagIcon,
@@ -56,6 +58,17 @@ const OrdersPage: React.FC = () => {
 	const [cancelReason, setCancelReason] = useState("");
 	const [cancelling, setCancelling] = useState(false);
 	const [payingOrderId, setPayingOrderId] = useState<string | null>(null);
+	// E3: lọc đơn theo trạng thái — API my-orders đã hỗ trợ tham số status.
+	const [statusFilter, setStatusFilter] = useState<string>("");
+
+	const applyStatusFilter = (value: string) => {
+		setStatusFilter(value);
+		refetch({ status: value || undefined });
+	};
+
+	const handleStatusFilterChange = (_event: React.SyntheticEvent, value: string) => {
+		applyStatusFilter(value);
+	};
 
 	const toggleOrderExpand = (orderId: string) => {
 		setExpandedOrders((prev) => {
@@ -247,6 +260,25 @@ const OrdersPage: React.FC = () => {
 					</Box>
 				</Paper>
 
+				<Paper elevation={0} sx={{ borderRadius: 3, mb: 3, px: 1 }}>
+					<Tabs
+						value={statusFilter}
+						onChange={handleStatusFilterChange}
+						variant="scrollable"
+						scrollButtons="auto"
+						allowScrollButtonsMobile
+						aria-label="Lọc đơn hàng theo trạng thái"
+					>
+						<Tab value="" label="Tất cả" />
+						<Tab value="PENDING" label="Chờ xác nhận" />
+						<Tab value="CONFIRMED" label="Đã xác nhận" />
+						<Tab value="PROCESSING" label="Đang xử lý" />
+						<Tab value="SHIPPED" label="Đang giao" />
+						<Tab value="DELIVERED" label="Đã giao hàng" />
+						<Tab value="CANCELLED" label="Đã hủy" />
+					</Tabs>
+				</Paper>
+
 				{loading ? (
 					<Paper
 						elevation={0}
@@ -273,14 +305,22 @@ const OrdersPage: React.FC = () => {
 					>
 						<ShoppingBagIcon sx={{ fontSize: 80, color: "text.disabled", mb: 2 }} />
 						<Typography variant="h5" sx={{ fontWeight: 600, mb: 1 }}>
-							Chưa có đơn hàng nào
+							{statusFilter ? "Không có đơn hàng ở trạng thái này" : "Chưa có đơn hàng nào"}
 						</Typography>
 						<Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
-							Bắt đầu mua sắm để tạo đơn hàng đầu tiên của bạn
+							{statusFilter
+								? "Thử chọn trạng thái khác để xem các đơn hàng còn lại."
+								: "Bắt đầu mua sắm để tạo đơn hàng đầu tiên của bạn"}
 						</Typography>
-						<Button variant="contained" size="large" href="/">
-							Khám phá sản phẩm
-						</Button>
+						{statusFilter ? (
+							<Button variant="contained" size="large" onClick={() => applyStatusFilter("")}>
+								Xem tất cả đơn hàng
+							</Button>
+						) : (
+							<Button variant="contained" size="large" href="/">
+								Khám phá sản phẩm
+							</Button>
+						)}
 					</Paper>
 				) : (
 					<Grid container spacing={3}>

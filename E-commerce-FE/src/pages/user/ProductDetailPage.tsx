@@ -126,6 +126,9 @@ const ProductDetailPage: React.FC = () => {
 	const [reviewTotalPages, setReviewTotalPages] = useState(1);
 	const [reviewFilter, setReviewFilter] = useState<number | undefined>(undefined);
 	const [reviewSort, setReviewSort] = useState<"newest" | "oldest" | "highest" | "lowest" | "helpful">("newest");
+	// Reaction của chính người dùng theo review (từ response của endpoint
+	// like) — để nút Hữu ích toggle đúng: đã like thì bấm nữa là gỡ.
+	const [myReactions, setMyReactions] = useState<Record<string, "like" | "dislike">>({});
 
 	
 	useEffect(() => {
@@ -165,6 +168,15 @@ const ProductDetailPage: React.FC = () => {
 	}, [laptop, quantity]);
 
 	
+	// D5: tải thống kê đánh giá ngay khi mở trang để header dùng chung
+	// một nguồn số liệu với tab Đánh giá.
+	useEffect(() => {
+		if (id) {
+			loadReviewStats();
+		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [id]);
+
 	useEffect(() => {
 		if (tabValue === 2 && id) {
 			loadReviews();
@@ -198,11 +210,24 @@ const ProductDetailPage: React.FC = () => {
 
 	const handleLikeReview = async (reviewId: string, action: "like" | "dislike" | "remove") => {
 		try {
-			await reviewService.likeReview(reviewId, action);
-			loadReviews(); 
+			const updated = await reviewService.likeReview(reviewId, action);
+			setMyReactions((prev) => {
+				const next = { ...prev };
+				if (updated.userReaction) {
+					next[reviewId] = updated.userReaction;
+				} else {
+					delete next[reviewId];
+				}
+				return next;
+			});
+			loadReviews();
 		} catch (error: any) {
-			toast.error("Lỗi khi thao tác");
+			toast.error(getApiErrorMessage(error, "Lỗi khi thao tác"));
 		}
+	};
+
+	const handleToggleHelpful = (reviewId: string) => {
+		handleLikeReview(reviewId, myReactions[reviewId] === "like" ? "remove" : "like");
 	};
 
 	const handleAddToCart = async () => {
@@ -281,14 +306,32 @@ const ProductDetailPage: React.FC = () => {
 
 	
 	const galleryImages: string[] = (() => {
+		// E7: API chi tiết chỉ đưa ảnh phụ vào `images`, ảnh chính nằm ở
+		// `thumbnailImage` — gộp cả hai (ảnh chính đầu tiên, khử trùng lặp)
+		// để người dùng xem được mọi ảnh của sản phẩm.
 		const imgs = (laptop?.images ?? [])
 			.filter((img) => typeof img?.imageUrl === "string" && img.imageUrl.trim().length > 0)
 			.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
 			.map((img) => img.imageUrl);
-		if (imgs.length > 0) return imgs;
-		if (laptop?.thumbnailImage && laptop.thumbnailImage.trim().length > 0) return [laptop.thumbnailImage];
-		return ["/images/laptop-placeholder.jpg"];
+		const merged: string[] = [];
+		if (laptop?.thumbnailImage && laptop.thumbnailImage.trim().length > 0) {
+			merged.push(laptop.thumbnailImage);
+		}
+		for (const url of imgs) {
+			if (!merged.includes(url)) merged.push(url);
+		}
+		return merged.length > 0 ? merged : ["/images/laptop-placeholder.jpg"];
 	})();
+
+	// D5: số sao/số đếm ở header lấy từ reviewStats (cùng nguồn với tab
+	// Đánh giá); khi stats chưa tải xong thì dùng rating/reviewCount trong
+	// response chi tiết — cả hai đều do BE tính sống từ review APPROVED.
+	const headerRating = reviewStats
+		? reviewStats.averageRating
+		: Number(laptop?.rating ?? 0) || 0;
+	const headerReviewCount = reviewStats
+		? reviewStats.totalReviews
+		: Number(laptop?.reviewCount ?? 0) || 0;
 
 	const fullDescription = (laptop?.description ?? "").trim();
 	const descriptionBlocks = fullDescription ? fullDescription.split("\n\n") : [];
@@ -496,6 +539,13 @@ const ProductDetailPage: React.FC = () => {
 											component="img"
 											src={image}
 											alt={`${laptop?.name || "Laptop"} - ${index + 1}`}
+											onError={(e) => {
+												// E7: ảnh lỗi tải thì thay bằng ảnh giữ chỗ, tránh khung trống.
+												const target = e.currentTarget as HTMLImageElement;
+												if (!target.src.endsWith("/images/laptop-placeholder.jpg")) {
+													target.src = "/images/laptop-placeholder.jpg";
+												}
+											}}
 											sx={{
 												width: "100%",
 												height: "100%",
@@ -523,13 +573,14 @@ const ProductDetailPage: React.FC = () => {
 
 							<Box sx={{ display: "flex", alignItems: "center", mb: 2 }}>
 								<Rating
-									value={parseFloat(laptop?.rating || "0")}
+									value={headerRating}
 									readOnly
+									precision={0.1}
 									size="small"
 									sx={ratingSx}
 								/>
 								<Typography variant="body2" color="text.secondary" sx={{ ml: 1 }}>
-									({laptop?.reviewCount || 0} đánh giá)
+									({headerReviewCount} đánh giá)
 								</Typography>
 							</Box>
 
@@ -545,7 +596,7 @@ const ProductDetailPage: React.FC = () => {
 											: "primary.main",
 									}}
 								>
-									{formatPrice(laptop?.price || "0")}
+									{formatPrice(laptop?.discountPrice || laptop?.price || "0")}
 								</Typography>
 								{laptop?.discountPrice && (
 									<Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
@@ -554,7 +605,7 @@ const ProductDetailPage: React.FC = () => {
 											sx={{ textDecoration: "line-through" }}
 											color="text.secondary"
 										>
-											{formatPrice(laptop.discountPrice)}
+											{formatPrice(laptop.price)}
 										</Typography>
 										<Chip
 											label={`Tiết kiệm ${discountPercentage}%`}
@@ -1131,10 +1182,14 @@ const ProductDetailPage: React.FC = () => {
 												<Box sx={{ display: "flex", gap: 1, mt: 2 }}>
 													<Button
 														size="small"
-														startIcon={<ThumbUp />}
-														onClick={() =>
-															handleLikeReview(review.id, "like")
+														variant={
+															myReactions[review.id] === "like"
+																? "contained"
+																: "text"
 														}
+														aria-pressed={myReactions[review.id] === "like"}
+														startIcon={<ThumbUp />}
+														onClick={() => handleToggleHelpful(review.id)}
 													>
 														Hữu ích ({review.likeCount})
 													</Button>

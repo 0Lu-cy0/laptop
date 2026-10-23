@@ -8,6 +8,7 @@ export { CartItem } from "./CartItem";
 export { Order } from "./Order";
 export { OrderItem } from "./OrderItem";
 export { Review } from "./Review";
+export { ReviewLike } from "./ReviewLike";
 export { Address } from "./Address";
 
 export { Coupon } from "./Coupon";
@@ -22,6 +23,7 @@ export { ProductStatus } from "./Product";
 export { OrderStatus, PaymentMethod } from "./Order";
 export { PaymentStatus } from "../common/PaymentStatus";
 export { ReviewStatus } from "./Review";
+export { ReviewReaction } from "./ReviewLike";
 export { CouponType, CouponStatus } from "./Coupon";
 export { BannerPosition, BannerType } from "./Banner";
 export { UserStatus } from "../common/UserStatus";

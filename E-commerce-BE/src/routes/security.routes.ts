@@ -12,6 +12,7 @@ import {
 	userSessionsKey,
 	clearStepupFlag,
 } from "../middleware/stepupGate";
+import { notifySessionClose } from "../nckh/sessionClose";
 
 const router = Router();
 
@@ -75,26 +76,33 @@ function writeAuditLine(obj: Record<string, unknown>): void {
 	}
 }
 
-function backfillScoresFromDecisions(sessions: FlaggedSession[]): void {
-	const need = new Map<string, FlaggedSession>();
-	for (const s of sessions) {
-		if (s.s1 === null || s.s2 === null) need.set(s.session_id, s);
-	}
-	if (need.size === 0) return;
-	for (const line of readLastLines(DECISIONS_FILE, 2000).reverse()) {
-		if (need.size === 0) break;
+function backfillFromDecisions(sessions: FlaggedSession[]): void {
+	const incomplete = sessions.filter(
+		(s) => !s.user_id || s.s1 === null || s.s2 === null || !s.level || !s.endpoint || !s.ts,
+	);
+	if (incomplete.length === 0) return;
+	const byId = new Map(incomplete.map((s) => [s.session_id, s]));
+	for (const line of readLastLines(DECISIONS_FILE, 5000).reverse()) {
+		if (byId.size === 0) break;
 		try {
 			const d = JSON.parse(line);
-			const target = d && d.session_id ? need.get(String(d.session_id)) : undefined;
+			if (!d || !d.session_id) continue;
+			const target = byId.get(String(d.session_id));
 			if (!target) continue;
-			if (d.s1 != null && d.s2 != null) {
+			if (!target.user_id && d.user_id) target.user_id = String(d.user_id);
+			if (!target.endpoint && d.endpoint) target.endpoint = String(d.endpoint);
+			if (!target.ts && d.ts) target.ts = String(d.ts);
+			if (!target.level) target.level = normalizeLevel(d.level ?? d.decision);
+			if ((target.s1 === null || target.s2 === null) && d.s1 != null && d.s2 != null) {
 				const s1 = Number(d.s1);
 				const s2 = Number(d.s2);
 				if (Number.isFinite(s1) && Number.isFinite(s2)) {
 					target.s1 = s1;
 					target.s2 = s2;
-					need.delete(target.session_id);
 				}
+			}
+			if (target.user_id && target.s1 !== null && target.s2 !== null && target.level && target.endpoint && target.ts) {
+				byId.delete(target.session_id);
 			}
 		} catch {
 		}
@@ -124,14 +132,19 @@ async function getCascadeThresholds(): Promise<CascadeThresholds | null> {
 	}
 }
 
-async function listFlagged(): Promise<{ sessions: FlaggedSession[]; fallback: boolean }> {
+async function listFlagged(): Promise<{
+	sessions: FlaggedSession[];
+	totalFlagged: number;
+	orphanedPruned: number;
+	fallback: boolean;
+}> {
 	const redis = RedisConfig.getInstance();
 	try {
 		const sessionIds = await redis.smembers(flaggedSessionsKey());
-		const sessions: FlaggedSession[] = [];
+		const all: FlaggedSession[] = [];
 		for (const sid of sessionIds) {
 			const h = (await redis.hgetall(flaggedDetailKey(sid))) as Record<string, string>;
-			sessions.push({
+			all.push({
 				session_id: sid,
 				user_id: h.user_id || null,
 				s1: h.s1 ? Number(h.s1) : null,
@@ -141,8 +154,51 @@ async function listFlagged(): Promise<{ sessions: FlaggedSession[]; fallback: bo
 				ts: h.ts || null,
 			});
 		}
-		backfillScoresFromDecisions(sessions);
-		return { sessions, fallback: false };
+		backfillFromDecisions(all);
+		// C4: hash chi tiet nckh:flagged:<sid> chi song 24h (TTL dat trong
+		// setStepupFlag) trong khi set nckh:flagged_sessions khong co TTL,
+		// nen phien cu thanh "ma": sid con trong set nhung hash da het han,
+		// khong dinh danh duoc user de unflag/ban. Co stepup cua user do
+		// (nckh:stepup:<userId>) cung het han cung moc 24h nen cac phien ma
+		// nay khong con bi cong chan nua. Sau backfill tu decisions log ma
+		// van khong co user_id thi loai khoi danh sach va don khoi set;
+		// so phien ma da don duoc tra ve trong response (orphaned_pruned)
+		// thay vi am tham bien mat.
+		// Chong race: pipeline cua setStepupFlag ghi sadd truoc hset, nen
+		// doc lai hash lan hai ngay truoc khi don — sid nao vua duoc ghi
+		// hash xong se duoc giu lai thay vi bi don nham.
+		const sessions: FlaggedSession[] = [];
+		const orphans: FlaggedSession[] = [];
+		for (const s of all) {
+			if (s.user_id) {
+				sessions.push(s);
+				continue;
+			}
+			const h2 = (await redis.hgetall(flaggedDetailKey(s.session_id))) as Record<string, string>;
+			if (h2.user_id) {
+				s.user_id = h2.user_id;
+				if (s.s1 === null && h2.s1) s.s1 = Number(h2.s1);
+				if (s.s2 === null && h2.s2) s.s2 = Number(h2.s2);
+				if (!s.level) s.level = normalizeLevel(h2.level);
+				if (!s.endpoint && h2.endpoint) s.endpoint = h2.endpoint;
+				if (!s.ts && h2.ts) s.ts = h2.ts;
+				sessions.push(s);
+			} else {
+				orphans.push(s);
+			}
+		}
+		if (orphans.length > 0) {
+			try {
+				const pipeline = redis.pipeline();
+				pipeline.srem(flaggedSessionsKey(), ...orphans.map((s) => s.session_id));
+				for (const s of orphans) pipeline.del(flaggedDetailKey(s.session_id));
+				await pipeline.exec();
+				console.error(`[nckh] /flagged pruned ${orphans.length} orphan session(s) without identifiable user`);
+			} catch (err) {
+				console.error("[nckh] /flagged orphan prune failed:", (err as Error)?.message);
+			}
+		}
+		return { sessions, totalFlagged: all.length, orphanedPruned: orphans.length, fallback: false };
 	} catch (err) {
 		console.error("[nckh] /flagged redis failed, fallback to JSONL:", (err as Error)?.message);
 		const sessions: FlaggedSession[] = [];
@@ -165,21 +221,31 @@ async function listFlagged(): Promise<{ sessions: FlaggedSession[]; fallback: bo
 			} catch {
 			}
 		}
-		return { sessions, fallback: true };
+		return { sessions, totalFlagged: sessions.length, orphanedPruned: 0, fallback: true };
 	}
 }
 
 router.get(
 	"/flagged",
 	asyncHandler(async (_req: Request, res: Response) => {
-		const [{ sessions, fallback }, thresholds] = await Promise.all([
+		const [{ sessions, totalFlagged, orphanedPruned, fallback }, thresholds] = await Promise.all([
 			listFlagged(),
 			getCascadeThresholds(),
 		]);
 		return res
 			.status(200)
 			.json(
-				ApiResponse.success({ sessions, fallback, thresholds }, "Flagged sessions retrieved"),
+				ApiResponse.success(
+					{
+						sessions,
+						total_flagged: totalFlagged,
+						actionable_count: sessions.length,
+						orphaned_pruned: orphanedPruned,
+						fallback,
+						thresholds,
+					},
+					"Flagged sessions retrieved",
+				),
 			);
 	}),
 );
@@ -213,14 +279,46 @@ router.post(
 		if (!user_id) {
 			return res.status(400).json(ApiResponse.error("user_id is required", 400));
 		}
+		// C3: user_id phai ton tai that. Truoc day unflag chap nhan bat ky
+		// user_id nao (ke ca "0" hoac id bia), van tra 200 "Flag cleared"
+		// va ghi audit thanh cong gia.
+		try {
+			await UserService.getUserById(String(user_id));
+		} catch (err: any) {
+			const status = err?.statusCode === 404 || /not found/i.test(err?.message || "") ? 404 : 500;
+			if (status === 404) {
+				return res.status(404).json(ApiResponse.error("User not found", 404));
+			}
+			console.error("[nckh] admin_unflag user lookup failed:", err?.message || err);
+			return res.status(500).json(ApiResponse.error("Failed to clear flag", 500));
+		}
 		try {
 			await clearStepupFlag(String(user_id));
 		} catch (err) {
 			console.error("[nckh] admin_unflag failed:", (err as Error)?.message);
 			return res.status(500).json(ApiResponse.error("Failed to clear flag", 500));
 		}
-		writeAuditLine({ action: "admin_unflag", user_id });
-		return res.status(200).json(ApiResponse.success({ user_id }, "Flag cleared"));
+		// C1: chi xoa co Redis la chua du — phien engine phia sidecar van o
+		// trang thai terminated nen request duoc cham tiep theo se phat lai
+		// quyet dinh BLOCK cu va dung lai co (lan 14 da chung minh). Phai
+		// dong phien sidecar giong het duong step-up thanh cong. Hop dong
+		// sidecar chi nhan reason "stepup_ok"/"session_terminated" nen
+		// unflag gui nhan "stepup_ok"; nguon goc admin_unflag nam o audit
+		// phia BE (truong via trong session reset audit + dong admin_action
+		// trong decisions log ngay duoi).
+		const sessionClosed = await notifySessionClose(String(user_id), "stepup_ok", {
+			via: "admin_unflag",
+		});
+		writeAuditLine({
+			action: "admin_unflag",
+			user_id,
+			session_close: sessionClosed ? "ok" : "failed",
+		});
+		return res
+			.status(200)
+			.json(
+				ApiResponse.success({ user_id, session_closed: sessionClosed }, "Flag cleared"),
+			);
 	}),
 );
 

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Table, Card, Input, Select, Button, Space, Tag, Avatar, Typography, message, Modal, Tooltip } from "antd";
+import { Table, Card, Input, Select, Button, Space, Tag, Avatar, Typography, message, Modal, Tooltip, Descriptions, Spin } from "antd";
 import {
 	Person as PersonIcon,
 	Search as SearchIcon,
@@ -14,6 +14,7 @@ import {
 } from "@mui/icons-material";
 import AdminLayout from "../../components/admin/AdminLayout";
 import { userService } from "../../services/userService";
+import { getApiErrorMessage } from "../../utils/apiError";
 import { colors, gradients, radius, shadows, typography } from "../../theme/tokens";
 
 const { Title } = Typography;
@@ -50,11 +51,13 @@ const AdminUsersPage: React.FC = () => {
 		async (page = 1, limit = 10) => {
 			setLoading(true);
 			try {
+				// A14: dùng tham số chuẩn của BE — status + search
+				// (trước đây gửi accountStatus nên bộ lọc chết lặng).
 				const params = {
 					page,
 					limit,
 					...(filters.role && { role: filters.role }),
-					...(filters.status && { accountStatus: filters.status }),
+					...(filters.status && { status: filters.status }),
 					...(filters.search && { search: filters.search }),
 				};
 
@@ -69,7 +72,7 @@ const AdminUsersPage: React.FC = () => {
 					total: responseData.total || 0,
 				});
 			} catch (error: any) {
-				message.error(error.message || "Lỗi khi tải danh sách người dùng");
+				message.error(getApiErrorMessage(error, "Lỗi khi tải danh sách người dùng"));
 			} finally {
 				setLoading(false);
 			}
@@ -92,7 +95,49 @@ const AdminUsersPage: React.FC = () => {
 			fetchUsers(pagination.current, pagination.pageSize);
 		} catch (error: any) {
 			console.error("Error updating user status:", error);
-			message.error(error.message || "Lỗi khi cập nhật trạng thái");
+			message.error(getApiErrorMessage(error, "Lỗi khi cập nhật trạng thái"));
+		}
+	};
+
+	// ---- E6: xem chi tiết + sửa người dùng ----
+	const [detailUser, setDetailUser] = useState<AdminUser | null>(null);
+	const [detailExtra, setDetailExtra] = useState<any>(null);
+	const [detailLoading, setDetailLoading] = useState(false);
+	const [editUser, setEditUser] = useState<AdminUser | null>(null);
+	const [editStatus, setEditStatus] = useState<string>("active");
+	const [editSaving, setEditSaving] = useState(false);
+
+	const openDetail = async (record: AdminUser) => {
+		setDetailUser(record);
+		setDetailExtra(null);
+		setDetailLoading(true);
+		try {
+			const extra = await userService.getUserById(record.id);
+			setDetailExtra(extra);
+		} catch (error: any) {
+			message.error(getApiErrorMessage(error, "Không tải được chi tiết người dùng"));
+		} finally {
+			setDetailLoading(false);
+		}
+	};
+
+	const openEdit = (record: AdminUser) => {
+		setEditUser(record);
+		setEditStatus(record.accountStatus);
+	};
+
+	const handleEditSave = async () => {
+		if (!editUser) return;
+		setEditSaving(true);
+		try {
+			await userService.updateUserStatus(editUser.id, editStatus);
+			message.success("Cập nhật người dùng thành công");
+			setEditUser(null);
+			fetchUsers(pagination.current, pagination.pageSize);
+		} catch (error: any) {
+			message.error(getApiErrorMessage(error, "Lỗi khi cập nhật người dùng"));
+		} finally {
+			setEditSaving(false);
 		}
 	};
 
@@ -245,10 +290,22 @@ const AdminUsersPage: React.FC = () => {
 			render: (record: AdminUser) => (
 				<Space size="small">
 					<Tooltip title="Xem chi tiết">
-						<Button type="text" icon={<VisibilityIcon fontSize="small" />} size="small" />
+						<Button
+							type="text"
+							icon={<VisibilityIcon fontSize="small" />}
+							size="small"
+							aria-label={`Xem chi tiết ${record.fullName || record.userName}`}
+							onClick={() => openDetail(record)}
+						/>
 					</Tooltip>
 					<Tooltip title="Chỉnh sửa">
-						<Button type="text" icon={<EditIcon fontSize="small" />} size="small" />
+						<Button
+							type="text"
+							icon={<EditIcon fontSize="small" />}
+							size="small"
+							aria-label={`Chỉnh sửa ${record.fullName || record.userName}`}
+							onClick={() => openEdit(record)}
+						/>
 					</Tooltip>
 					{record.accountStatus === "active" ? (
 						<>
@@ -372,6 +429,116 @@ const AdminUsersPage: React.FC = () => {
 							<Option value="blocked">Bị chặn</Option>
 						</Select>
 					</div>
+
+					<Modal
+						title="Chi tiết người dùng"
+						open={!!detailUser}
+						onCancel={() => setDetailUser(null)}
+						footer={
+							<Button onClick={() => setDetailUser(null)} style={{ borderRadius: radius.md }}>
+								Đóng
+							</Button>
+						}
+						width={560}
+					>
+						{detailLoading ? (
+							<div style={{ textAlign: "center", padding: "32px 0" }}>
+								<Spin />
+							</div>
+						) : detailUser ? (
+							<Descriptions column={1} bordered size="small">
+								<Descriptions.Item label="Họ và tên">
+									{detailExtra?.fullName || detailUser.fullName || detailUser.userName}
+								</Descriptions.Item>
+								<Descriptions.Item label="Tên đăng nhập">
+									{detailExtra?.userName || detailUser.userName}
+								</Descriptions.Item>
+								<Descriptions.Item label="Email">
+									{detailExtra?.email || detailUser.email}
+								</Descriptions.Item>
+								<Descriptions.Item label="Số điện thoại">
+									{detailExtra?.phoneNumber || detailUser.phoneNumber || "Chưa cập nhật"}
+								</Descriptions.Item>
+								<Descriptions.Item label="Giới tính">
+									{detailExtra?.gender === "MALE"
+										? "Nam"
+										: detailExtra?.gender === "FEMALE"
+											? "Nữ"
+											: "Chưa cập nhật"}
+								</Descriptions.Item>
+								<Descriptions.Item label="Vai trò">{getRoleText(detailUser.role)}</Descriptions.Item>
+								<Descriptions.Item label="Trạng thái">
+									{getStatusText(detailUser.accountStatus)}
+								</Descriptions.Item>
+								<Descriptions.Item label="Ngày tạo">
+									{new Date(detailUser.createdAt).toLocaleString("vi-VN")}
+								</Descriptions.Item>
+							</Descriptions>
+						) : null}
+					</Modal>
+
+					<Modal
+						title="Chỉnh sửa người dùng"
+						open={!!editUser}
+						onCancel={() => !editSaving && setEditUser(null)}
+						footer={
+							<Space>
+								<Button onClick={() => setEditUser(null)} disabled={editSaving} style={{ borderRadius: radius.md }}>
+									Hủy
+								</Button>
+								<Button
+									type="primary"
+									loading={editSaving}
+									onClick={handleEditSave}
+									style={{ borderRadius: radius.md }}
+								>
+									Lưu thay đổi
+								</Button>
+							</Space>
+						}
+						width={480}
+					>
+						{editUser && (
+							<div>
+								<div style={{ marginBottom: "16px", display: "flex", alignItems: "center", gap: "12px" }}>
+									<Avatar size={44} src={editUser.avatar} icon={!editUser.avatar && <PersonIcon />} />
+									<div>
+										<div style={{ fontWeight: typography.fontWeight.medium }}>
+											{editUser.fullName || editUser.userName}
+										</div>
+										<div style={{ fontSize: "12px", color: colors.text.secondary }}>{editUser.email}</div>
+									</div>
+								</div>
+								<div style={{ marginBottom: "16px" }}>
+									<div style={{ marginBottom: "6px", fontWeight: typography.fontWeight.medium }}>
+										Vai trò
+									</div>
+									<Tag
+										icon={getRoleIcon(editUser.role)}
+										style={{ ...getRoleStyle(editUser.role), fontWeight: typography.fontWeight.medium }}
+									>
+										{getRoleText(editUser.role)}
+									</Tag>
+								</div>
+								<div>
+									<div style={{ marginBottom: "6px", fontWeight: typography.fontWeight.medium }}>
+										Trạng thái tài khoản
+									</div>
+									<Select
+										value={editStatus}
+										onChange={(value) => setEditStatus(value)}
+										style={{ width: "100%" }}
+										aria-label="Trạng thái tài khoản"
+									>
+										<Option value="active">Hoạt động</Option>
+										<Option value="inactive">Không hoạt động</Option>
+										<Option value="blocked">Bị chặn</Option>
+										<Option value="pending">Chờ duyệt</Option>
+									</Select>
+								</div>
+							</div>
+						)}
+					</Modal>
 
 					<Table
 						columns={columns}

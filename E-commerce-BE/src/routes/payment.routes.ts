@@ -1,6 +1,8 @@
 import { Router } from "express";
 import * as paymentController from "../controllers/payment.controller";
 import { authMiddleware } from "../middleware/auth.middleware";
+import { adminMiddleware } from "../middleware/admin.middleware";
+import * as mockPaymentController from "../controllers/mock-payment.controller";
 import asyncHandler from "../utils/asyncHandler";
 
 const router = Router();
@@ -15,7 +17,18 @@ router.get("/status/:orderNumber", authMiddleware, asyncHandler(paymentControlle
 
 router.post("/momo/callback", asyncHandler(paymentController.momoCallback));
 
-router.post("/momo/manual-callback/:orderNumber", asyncHandler(paymentController.manualMomoCallback));
+router.get("/momo/mock/:orderNumber", asyncHandler(mockPaymentController.getMockPaymentPage));
+
+// Công cụ mock ép thanh toán thành công: chỉ tồn tại khi MOCK_MOMO_PAYMENT=true
+// và yêu cầu đăng nhập admin.
+if (process.env.MOCK_MOMO_PAYMENT === "true") {
+	router.post(
+		"/momo/manual-callback/:orderNumber",
+		authMiddleware,
+		adminMiddleware,
+		asyncHandler(paymentController.manualMomoCallback),
+	);
+}
 
 router.get("/momo/return", asyncHandler(paymentController.momoReturn));
 

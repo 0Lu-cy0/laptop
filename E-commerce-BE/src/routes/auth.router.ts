@@ -1,6 +1,4 @@
 import { Router } from "express";
-import fs from "fs";
-import path from "path";
 import authController from "../controllers/auth.controller";
 import asyncHandler from "../utils/asyncHandler";
 import { Request, Response } from "express";
@@ -12,6 +10,7 @@ import RedisConfig from "../config/redisClien";
 import ApiResponse from "../dto/res/api.response";
 import { authMiddleware } from "../middleware/auth.middleware";
 import { stepupAttemptsKey, clearStepupFlag, STEPUP_FLAG_TTL_SEC } from "../middleware/stepupGate";
+import { notifySessionClose, writeSessionResetAudit } from "../nckh/sessionClose";
 
 const router = Router();
 
@@ -28,75 +27,6 @@ router.post("/refresh", asyncHandler(authController.refresh));
 router.post("/forgot-password", asyncHandler(authController.forgotPassword));
 
 router.post("/reset-password", asyncHandler(authController.resetPassword));
-
-type SessionCloseReason = "stepup_ok" | "session_terminated";
-
-function sessionResetAuditFile(): string {
-	return path.resolve(process.cwd(), "logs/nckh_session_reset_audit.jsonl");
-}
-
-function writeSessionResetAudit(
-	userId: string,
-	reason: SessionCloseReason,
-	result: "ok" | "failed",
-	error?: string,
-): void {
-	try {
-		const file = sessionResetAuditFile();
-		fs.mkdirSync(path.dirname(file), { recursive: true });
-		const line: Record<string, unknown> = {
-			ts: new Date().toISOString(),
-			user_id: userId,
-			reason,
-			result,
-		};
-		if (result === "failed") {
-			line.error = String(error || "unknown_error").replace(/\s+/g, " ").slice(0, 200);
-		}
-		fs.appendFileSync(file, JSON.stringify(line) + "\n");
-	} catch (err) {
-		console.error("[nckh] cascade_reset_audit_write_failed:", (err as Error)?.message);
-	}
-}
-
-async function notifySessionClose(userId: string, reason: SessionCloseReason): Promise<void> {
-	const secret = process.env.CASCADE_INTERNAL_SECRET;
-	const sidecarUrl = (process.env.NCKH_SIDECAR_URL || "http://127.0.0.1:8123").replace(/\/+$/, "");
-	if (!secret) {
-		console.error(`[nckh] cascade_reset_failed userId=${userId} reason=${reason} error=cascade_internal_secret_not_configured`);
-		writeSessionResetAudit(userId, reason, "failed", "cascade_internal_secret_not_configured");
-		return;
-	}
-	let lastError = "unknown_error";
-	for (let attempt = 0; attempt < 2; attempt++) {
-		try {
-			const res = await fetch(`${sidecarUrl}/v1/session/close`, {
-				method: "POST",
-				headers: {
-					"content-type": "application/json",
-					"x-cascade-internal-secret": secret,
-				},
-				body: JSON.stringify({ user_id: userId, reason }),
-				signal: AbortSignal.timeout(2000),
-			});
-			if (!res.ok) {
-				throw new Error(`sidecar_bad_status:${res.status}`);
-			}
-			writeSessionResetAudit(userId, reason, "ok");
-			return;
-		} catch (err) {
-			lastError =
-				(err as Error)?.name === "TimeoutError" || (err as Error)?.name === "AbortError"
-					? "sidecar_timeout"
-					: (err as Error)?.message || "sidecar_unreachable";
-			if (attempt === 0) {
-				await new Promise((resolve) => setTimeout(resolve, 100));
-			}
-		}
-	}
-	console.error(`[nckh] cascade_reset_failed userId=${userId} reason=${reason} error=${lastError}`);
-	writeSessionResetAudit(userId, reason, "failed", lastError);
-}
 
 async function stepupVerify(req: Request, res: Response) {
 	const userId = (req as any).user?.userId;

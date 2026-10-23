@@ -29,7 +29,7 @@ export enum PaymentStatus {
 export interface CreateOrderData {
 	shippingAddress: string;
 	shippingWard: string;
-	shippingDistrict: string;
+	shippingDistrict?: string | null;
 	shippingCity: string;
 	shippingPhone: string;
 	customerName: string;
@@ -51,6 +51,19 @@ export interface BuyNowOrderData {
 
 export interface CreateOrderFromSelectedItemsData extends CreateOrderData {
 	cartItemIds: string[];
+}
+
+/**
+ * Chuẩn hoá district khi tạo/cập nhật đơn: cơ cấu hành chính 2 cấp (từ
+ * 01/07/2025) không còn cấp huyện — địa chỉ kiểu G1 không có district.
+ * Mọi giá trị thiếu/rỗng và cầu nối tạm phía FE ("Không áp dụng") đều
+ * được coi là không có district và lưu NULL, nhất quán Address.district.
+ */
+export function normalizeShippingDistrict(value?: string | null): string | null {
+	if (value === undefined || value === null) return null;
+	const trimmed = value.trim();
+	if (!trimmed || trimmed === "Không áp dụng") return null;
+	return trimmed;
 }
 
 export class OrderService {
@@ -78,6 +91,51 @@ export class OrderService {
 		this.couponService = new CouponService();
 	}
 
+	/**
+	 * Ma trận chuyển trạng thái đơn (A7) — nguồn chân lý DUY NHẤT cho mọi
+	 * endpoint đổi trạng thái (admin đổi trạng thái thường, khách huỷ,
+	 * admin huỷ). Vòng đời hợp lệ:
+	 *   PENDING -> CONFIRMED -> PROCESSING -> SHIPPED -> DELIVERED
+	 *   Huỷ (CANCELLED) chỉ từ PENDING / CONFIRMED.
+	 * Trước đây endpoint đổi trạng thái thường không kiểm tra gì, cho
+	 * phép DELIVERED -> CANCELLED (vòng qua guard của endpoint huỷ chuyên
+	 * dụng, hoàn kho trái phép) và DELIVERED -> PENDING (sinh thông báo
+	 * "đã giao" trùng lần 2).
+	 */
+	private static readonly ORDER_STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
+		[OrderStatus.PENDING]: [OrderStatus.CONFIRMED, OrderStatus.CANCELLED],
+		[OrderStatus.CONFIRMED]: [OrderStatus.PROCESSING, OrderStatus.CANCELLED],
+		[OrderStatus.PROCESSING]: [OrderStatus.SHIPPED],
+		[OrderStatus.SHIPPED]: [OrderStatus.DELIVERED],
+		[OrderStatus.DELIVERED]: [],
+		[OrderStatus.CANCELLED]: [],
+	};
+
+	private assertOrderStatusTransition(order: Order, target: OrderStatus): void {
+		if (order.status === target) return;
+
+		const allowed = OrderService.ORDER_STATUS_TRANSITIONS[order.status] || [];
+		if (allowed.includes(target)) return;
+
+		if (target === OrderStatus.CANCELLED) {
+			if (order.status === OrderStatus.DELIVERED) {
+				throw new ApiException(
+					ErrorCode.ORDER_CANNOT_CANCEL,
+					"Cannot cancel delivered order. Please process refund instead.",
+				);
+			}
+			throw new ApiException(
+				ErrorCode.ORDER_CANNOT_CANCEL,
+				`Cannot cancel order with status ${order.status}. Only PENDING or CONFIRMED orders can be cancelled.`,
+			);
+		}
+
+		throw new ApiException(
+			ErrorCode.BAD_REQUEST,
+			`Cannot change order status from ${order.status} to ${target}.`,
+		);
+	}
+
 	async createOrder(userId: string, orderData: CreateOrderData) {
 		const cart = await this.cartRepository.findOne({
 			where: { userId },
@@ -95,13 +153,15 @@ export class OrderService {
 		}
 
 		const subtotalAmount = cart.totalAmount;
+		const shippingDistrict = normalizeShippingDistrict(orderData.shippingDistrict);
 		const shippingFee = await this.calculateShippingFeeWithLocation(
 			subtotalAmount,
 			orderData.latitude,
 			orderData.longitude,
 			orderData.shippingAddress,
-			orderData.shippingDistrict,
+			shippingDistrict,
 			orderData.shippingCity,
+			orderData.shippingWard,
 		);
 		const taxAmount = this.calculateTax(subtotalAmount);
 
@@ -125,7 +185,8 @@ export class OrderService {
 			if (couponValidation.valid && couponValidation.coupon) {
 				discountAmount = couponValidation.discount || 0;
 				appliedCoupon = couponValidation.coupon;
-				await this.couponService.reserveCouponUsage(orderData.couponCode, userId);
+				// Lượt dùng được ghi trong transaction tạo đơn bên dưới
+				// (recordCouponUsageInTransaction) — không reserve ngoài nữa.
 			} else {
 				throw new ApiException(ErrorCode.BAD_REQUEST, `Invalid coupon: ${couponValidation.reason}`);
 			}
@@ -147,7 +208,7 @@ export class OrderService {
 			paymentMethod: orderData.paymentMethod,
 			shippingAddress: orderData.shippingAddress,
 			shippingWard: orderData.shippingWard,
-			shippingDistrict: orderData.shippingDistrict,
+			shippingDistrict,
 			shippingCity: orderData.shippingCity,
 			shippingPhone: orderData.shippingPhone,
 			customerName: orderData.customerName,
@@ -163,6 +224,15 @@ export class OrderService {
 			const txCartRepository = manager.getRepository(Cart);
 
 			const createdOrder = await txOrderRepository.save(order);
+
+			if (appliedCoupon) {
+				await this.couponService.recordCouponUsageInTransaction(
+					manager,
+					appliedCoupon,
+					userId,
+					createdOrder.id,
+				);
+			}
 
 			for (const cartItem of cart.items) {
 				const orderItem = txOrderItemRepository.create({
@@ -274,13 +344,15 @@ export class OrderService {
 		}
 
 		const subtotalAmount = product.price * quantity;
+		const shippingDistrict = normalizeShippingDistrict(defaultAddress.district);
 		const shippingFee = await this.calculateShippingFeeWithLocation(
 			subtotalAmount,
 			undefined,
 			undefined,
 			defaultAddress.streetAddress,
-			defaultAddress.district,
+			shippingDistrict,
 			defaultAddress.city,
+			defaultAddress.ward,
 		);
 		const taxAmount = this.calculateTax(subtotalAmount);
 
@@ -301,7 +373,8 @@ export class OrderService {
 			if (couponValidation.valid && couponValidation.coupon) {
 				discountAmount = couponValidation.discount || 0;
 				appliedCoupon = couponValidation.coupon;
-				await this.couponService.reserveCouponUsage(couponCode, userId);
+				// Lượt dùng được ghi trong transaction tạo đơn bên dưới
+				// (recordCouponUsageInTransaction) — không reserve ngoài nữa.
 			} else {
 				throw new ApiException(ErrorCode.BAD_REQUEST, `Invalid coupon: ${couponValidation.reason}`);
 			}
@@ -323,7 +396,7 @@ export class OrderService {
 			paymentMethod,
 			shippingAddress: defaultAddress.streetAddress,
 			shippingWard: defaultAddress.ward,
-			shippingDistrict: defaultAddress.district,
+			shippingDistrict,
 			shippingCity: defaultAddress.city,
 			shippingPhone: defaultAddress.recipientPhone,
 			customerName: defaultAddress.recipientName,
@@ -336,6 +409,15 @@ export class OrderService {
 			const txOrderItemRepository = manager.getRepository(OrderItem);
 
 			const createdOrder = await txOrderRepository.save(order);
+
+			if (appliedCoupon) {
+				await this.couponService.recordCouponUsageInTransaction(
+					manager,
+					appliedCoupon,
+					userId,
+					createdOrder.id,
+				);
+			}
 
 			const orderItem = txOrderItemRepository.create({
 				orderId: createdOrder.id,
@@ -459,13 +541,15 @@ export class OrderService {
 		const subtotalAmount = selectedItems.reduce((sum, item) => {
 			return this.roundToTwo(this.toNumber(sum) + this.toNumber(item.totalPrice));
 		}, 0);
+		const shippingDistrict = normalizeShippingDistrict(orderData.shippingDistrict);
 		const shippingFee = await this.calculateShippingFeeWithLocation(
 			subtotalAmount,
 			orderData.latitude,
 			orderData.longitude,
 			orderData.shippingAddress,
-			orderData.shippingDistrict,
+			shippingDistrict,
 			orderData.shippingCity,
+			orderData.shippingWard,
 		);
 		const taxAmount = this.calculateTax(subtotalAmount);
 
@@ -490,7 +574,8 @@ export class OrderService {
 			if (couponValidation.valid && couponValidation.coupon) {
 				discountAmount = couponValidation.discount || 0;
 				appliedCoupon = couponValidation.coupon;
-				await this.couponService.reserveCouponUsage(orderData.couponCode, userId);
+				// Lượt dùng được ghi trong transaction tạo đơn bên dưới
+				// (recordCouponUsageInTransaction) — không reserve ngoài nữa.
 			} else {
 				throw new ApiException(ErrorCode.BAD_REQUEST, `Invalid coupon: ${couponValidation.reason}`);
 			}
@@ -515,7 +600,7 @@ export class OrderService {
 			paymentMethod: orderData.paymentMethod,
 			shippingAddress: orderData.shippingAddress,
 			shippingWard: orderData.shippingWard,
-			shippingDistrict: orderData.shippingDistrict,
+			shippingDistrict,
 			shippingCity: orderData.shippingCity,
 			shippingPhone: orderData.shippingPhone,
 			customerName: orderData.customerName,
@@ -530,6 +615,15 @@ export class OrderService {
 			const txCartItemRepository = manager.getRepository(CartItem);
 
 			const createdOrder = await txOrderRepository.save(order);
+
+			if (appliedCoupon) {
+				await this.couponService.recordCouponUsageInTransaction(
+					manager,
+					appliedCoupon,
+					userId,
+					createdOrder.id,
+				);
+			}
 
 			for (const cartItem of selectedItems) {
 				const orderItem = txOrderItemRepository.create({
@@ -772,6 +866,14 @@ export class OrderService {
 			throw new ApiException(ErrorCode.ORDER_NOT_FOUND, "Order not found");
 		}
 
+		this.assertOrderStatusTransition(order, status);
+
+		// Đặt lại đúng trạng thái hiện tại: no-op — không ghi lại mốc thời
+		// gian, không gửi thông báo trùng.
+		if (order.status === status) {
+			return this.getOrderById(orderId);
+		}
+
 		const updateData: Partial<Order> = { status };
 
 		const now = new Date();
@@ -808,10 +910,15 @@ export class OrderService {
 
 		if (notificationType) {
 			try {
+				// D11: PROCESSING dùng chung type ORDER_CONFIRMED trong bản đồ
+				// producer, nhưng tiêu đề/thân phải đúng sự kiện "đang chuẩn bị".
+				const isProcessing = status === OrderStatus.PROCESSING;
 				await notificationService.createOrderNotification(
 					order.userId,
 					order.orderNumber,
 					notificationType,
+					isProcessing ? `Đơn hàng #${order.orderNumber} đang được chuẩn bị` : undefined,
+					isProcessing ? "Đơn hàng đang được chuẩn bị" : undefined,
 				);
 			} catch (error) {
 				console.error("Failed to send order status notification:", error);
@@ -843,12 +950,7 @@ export class OrderService {
 			throw new ApiException(ErrorCode.ORDER_NOT_FOUND, "Order not found");
 		}
 
-		if (order.status !== OrderStatus.PENDING && order.status !== OrderStatus.CONFIRMED) {
-			throw new ApiException(
-				ErrorCode.ORDER_CANNOT_CANCEL,
-				`Cannot cancel order with status ${order.status}. Only PENDING or CONFIRMED orders can be cancelled.`,
-			);
-		}
+		this.assertOrderStatusTransition(order, OrderStatus.CANCELLED);
 
 		const cancelUpdates: Partial<Order> = {
 			cancelledAt: new Date(),
@@ -887,7 +989,7 @@ export class OrderService {
 		addressData: {
 			shippingAddress: string;
 			shippingWard: string;
-			shippingDistrict: string;
+			shippingDistrict?: string | null;
 			shippingCity: string;
 			shippingPhone: string;
 			customerName: string;
@@ -909,13 +1011,15 @@ export class OrderService {
 			);
 		}
 
+		const shippingDistrict = normalizeShippingDistrict(addressData.shippingDistrict);
 		const newShippingFee = await this.calculateShippingFeeWithLocation(
 			this.toNumber(order.subtotalAmount),
 			undefined,
 			undefined,
 			addressData.shippingAddress,
-			addressData.shippingDistrict,
+			shippingDistrict,
 			addressData.shippingCity,
+			addressData.shippingWard,
 		);
 		const newTotalAmount = this.roundToTwo(
 			this.toNumber(order.subtotalAmount) +
@@ -929,7 +1033,7 @@ export class OrderService {
 			{
 				shippingAddress: addressData.shippingAddress,
 				shippingWard: addressData.shippingWard,
-				shippingDistrict: addressData.shippingDistrict,
+				shippingDistrict,
 				shippingCity: addressData.shippingCity,
 				shippingPhone: addressData.shippingPhone,
 				customerName: addressData.customerName,
@@ -965,6 +1069,8 @@ export class OrderService {
 		if (order.status === OrderStatus.CANCELLED) {
 			throw new ApiException(ErrorCode.BAD_REQUEST, "Order is already cancelled");
 		}
+
+		this.assertOrderStatusTransition(order, OrderStatus.CANCELLED);
 
 		const cancelUpdates: Partial<Order> = {
 			cancelledAt: new Date(),
@@ -1076,14 +1182,7 @@ export class OrderService {
 					};
 				}
 
-				if (order.couponId) {
-					try {
-						await this.couponService.releaseReservedCoupon(order.couponId);
-						await this.orderRepository.update({ id: order.id }, { couponId: null });
-					} catch (error) {
-						console.error("Coupon release error:", error);
-					}
-				}
+				// Lượt coupon đã được nhả ngay trong transitionOrderToCancelled ở trên (A6).
 
 				const updatedOrder = await this.orderRepository.findOne({ where: { id: order.id } });
 
@@ -1173,8 +1272,9 @@ export class OrderService {
 		latitude?: number,
 		longitude?: number,
 		address?: string,
-		district?: string,
+		district?: string | null,
 		city?: string,
+		ward?: string | null,
 	): Promise<number> {
 		try {
 			if (latitude && longitude) {
@@ -1182,8 +1282,10 @@ export class OrderService {
 				return shippingCalc.shippingFee;
 			}
 
-			if (address && district && city) {
-				const coords = await shippingService.geocodeAddress(address, district, city);
+			// Địa chỉ kiểu G1 không còn district: geocode fallback theo ward/city
+			// thay vì bỏ qua tính phí theo vị trí.
+			if (address && city) {
+				const coords = await shippingService.geocodeAddress(address, district, city, ward);
 				const shippingCalc = await shippingService.calculateShipping(coords.lat, coords.lng, amount);
 				return shippingCalc.shippingFee;
 			}
@@ -1198,11 +1300,11 @@ export class OrderService {
 	/**
 	 * Phí ship dự phòng khi không tính được theo vị trí — dùng CHUNG chính
 	 * sách với nhánh chính trong shipping.service: miễn phí khi subtotal
-	 * >= ngưỡng freeship (mặc định 500.000₫, env FREE_SHIPPING_THRESHOLD),
+	 * >= ngưỡng freeship (mặc định 5.000.000₫, env FREE_SHIPPING_THRESHOLD),
 	 * ngược lại tính bậc phí cao nhất của bảng phí chuẩn (80.000₫).
 	 */
 	private fallbackShippingFee(amount: number): number {
-		const freeShippingThreshold = parseFloat(process.env.FREE_SHIPPING_THRESHOLD || "500000");
+		const freeShippingThreshold = parseFloat(process.env.FREE_SHIPPING_THRESHOLD || "5000000");
 		if (amount >= freeShippingThreshold) return 0;
 		return 80000;
 	}
@@ -1225,6 +1327,11 @@ export class OrderService {
 	 * Trả về true nếu lần gọi này thực sự chuyển trạng thái (và đã hoàn kho).
 	 */
 	private async transitionOrderToCancelled(orderId: string, updates: Partial<Order>): Promise<boolean> {
+		const orderBefore = await this.orderRepository.findOne({
+			where: { id: orderId },
+			select: ["id", "couponId"],
+		});
+
 		const result = await this.orderRepository
 			.createQueryBuilder()
 			.update(Order)
@@ -1240,6 +1347,19 @@ export class OrderService {
 		}
 
 		await this.restoreOrderStock(orderId);
+
+		// Nhả lượt coupon đã ghi lúc tạo đơn (A6): đơn bị huỷ thì lượt
+		// dùng không còn tính vào hạn mức của user / toàn cục. Mọi đường
+		// huỷ đều qua đây nên release xảy ra đúng một lần, cùng điều kiện
+		// chống trùng với hoàn kho ở trên.
+		if (orderBefore?.couponId) {
+			try {
+				await this.couponService.releaseCouponUsageForOrder(orderId, orderBefore.couponId);
+			} catch (error) {
+				console.error("Coupon release on cancel error:", error);
+			}
+		}
+
 		return true;
 	}
 
@@ -1385,12 +1505,22 @@ export class OrderService {
 				};
 			}
 
+			const alreadyCompleted = order.paymentStatus === CommonPaymentStatus.COMPLETED;
+
+			// Đồng bộ với đường IPN (handleMoMoCallback): thanh toán thành
+			// công phải XÁC NHẬN đơn (status → CONFIRMED + confirmedAt),
+			// không chỉ đặt paymentStatus — trước đây đơn đã trả tiền vẫn
+			// kẹt PENDING và còn tạo thêm được URL thanh toán (trả trùng).
 			const updateData: Partial<Order> = {
 				paymentStatus: CommonPaymentStatus.COMPLETED,
+				status: OrderStatus.CONFIRMED,
+				confirmedAt: order.confirmedAt || new Date(),
 				paymentTransactionId: order.paymentTransactionId || `MOMO_RETURN_${Date.now()}`,
 			};
 
-			if (order.couponId) {
+			// Chỉ chốt coupon khi đây là lần hoàn tất thanh toán đầu tiên
+			// (idempotent — gọi lặp không ghi usage hai lần).
+			if (order.couponId && !alreadyCompleted) {
 				try {
 					await this.couponService.applyCouponUsage(order.couponId, order.userId, order.id);
 				} catch (error) {
@@ -1417,7 +1547,7 @@ export class OrderService {
 				orderNumber: savedOrder.orderNumber,
 				status: savedOrder.status,
 				paymentStatus: savedOrder.paymentStatus,
-				message: "Payment completed successfully. Order is pending confirmation.",
+				message: "Payment completed successfully",
 			};
 		} else {
 			const transitioned = await this.transitionOrderToCancelled(order.id, {
@@ -1427,14 +1557,7 @@ export class OrderService {
 			});
 
 			if (transitioned) {
-				if (order.couponId) {
-					try {
-						await this.couponService.releaseReservedCoupon(order.couponId);
-						await this.orderRepository.update({ id: order.id }, { couponId: null });
-					} catch (error) {
-						console.error("Coupon release error:", error);
-					}
-				}
+				// Lượt coupon đã được nhả ngay trong transitionOrderToCancelled ở trên (A6).
 			} else {
 				console.warn(
 					`[MoMo return] Xác nhận thất bại trùng cho đơn ${order.orderNumber}; bỏ qua hoàn kho (đã hoàn ở lần huỷ trước)`,

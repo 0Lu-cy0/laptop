@@ -63,14 +63,6 @@ class CartService {
 		await api.delete("/cart/clear");
 	}
 
-	
-	async checkout(shippingAddress: any, paymentMethod: string): Promise<any> {
-		const response = await api.post("/cart/checkout", {
-			shippingAddress,
-			paymentMethod,
-		});
-		return response.data.data;
-	}
 }
 
 export const cartService = new CartService();

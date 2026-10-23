@@ -17,6 +17,7 @@ interface CartContextType {
 	getSelectedTotalPrice: () => number;
 	getSelectedTotalItems: () => number;
 	toggleSelectItem: (itemId: string) => void;
+	restoreSelectedItems: (itemIds: string[]) => void;
 	selectAllItems: () => void;
 	unselectAllItems: () => void;
 	refreshCart: () => Promise<void>;
@@ -50,6 +51,56 @@ const reconcileSelection = (
 	return merged;
 };
 
+interface StoredCartSelection {
+	selectedItemIds: string[];
+	knownItemIds: string[];
+	updatedAt: number;
+}
+
+// B19/E11: lựa chọn giỏ được lưu bền theo từng tài khoản. "knownItemIds"
+// là danh sách món đã biết ở lần lưu gần nhất: món mới xuất hiện so với
+// danh sách này sẽ tự được chọn (hành vi B19), còn món user đã bỏ chọn
+// vẫn giữ nguyên trạng thái bỏ chọn sau F5/tải lại toàn trang. Không có
+// bản lưu nào cho tài khoản = lần nạp đầu tiên = chọn tất cả.
+const CART_SELECTION_STORAGE_PREFIX = "nckh_cart_selection:v1:";
+
+const readStoredCartSelection = (identity: string): StoredCartSelection | null => {
+	try {
+		const raw = window.localStorage.getItem(CART_SELECTION_STORAGE_PREFIX + identity);
+		if (!raw) return null;
+		const parsed = JSON.parse(raw) as Partial<StoredCartSelection>;
+		if (!Array.isArray(parsed.selectedItemIds) || !Array.isArray(parsed.knownItemIds)) {
+			return null;
+		}
+		return {
+			selectedItemIds: parsed.selectedItemIds.filter((id): id is string => typeof id === "string"),
+			knownItemIds: parsed.knownItemIds.filter((id): id is string => typeof id === "string"),
+			updatedAt: typeof parsed.updatedAt === "number" ? parsed.updatedAt : 0,
+		};
+	} catch {
+		return null;
+	}
+};
+
+const writeStoredCartSelection = (identity: string, selection: StoredCartSelection) => {
+	try {
+		window.localStorage.setItem(
+			CART_SELECTION_STORAGE_PREFIX + identity,
+			JSON.stringify(selection),
+		);
+	} catch {
+		// localStorage không khả dụng — lựa chọn vẫn sống trong phiên trang.
+	}
+};
+
+const removeStoredCartSelection = (identity: string) => {
+	try {
+		window.localStorage.removeItem(CART_SELECTION_STORAGE_PREFIX + identity);
+	} catch {
+		// Bỏ qua khi localStorage không khả dụng.
+	}
+};
+
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export const useCart = () => {
@@ -71,6 +122,21 @@ export const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
 
 	const cartRef = useRef<Cart | null>(null);
 	const selectedRef = useRef<Set<string>>(new Set<string>());
+	const storageIdentityRef = useRef<string | null>(null);
+	const storedSelectionRef = useRef<StoredCartSelection | null>(null);
+	const pendingRestoreSelectionRef = useRef<string[] | null>(null);
+
+	const persistSelection = (nextSelected: Set<string>, cartForKnown: Cart | null = cartRef.current) => {
+		const identity = storageIdentityRef.current;
+		if (!identity || !cartForKnown) return;
+		const record: StoredCartSelection = {
+			selectedItemIds: Array.from(nextSelected),
+			knownItemIds: cartForKnown.items.map((item) => item.id),
+			updatedAt: Date.now(),
+		};
+		storedSelectionRef.current = record;
+		writeStoredCartSelection(identity, record);
+	};
 
 	// Single entry point for applying a cart returned by the server: keeps
 	// cartRef/selectedRef in sync with state and merges the selection via
@@ -80,19 +146,45 @@ export const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
 	// (buy-now selects only the added item).
 	const applyServerCart = (nextCart: Cart) => {
 		const prevCartItemIds = new Set((cartRef.current?.items ?? []).map((item) => item.id));
-		const nextSelected = reconcileSelection(selectedRef.current, prevCartItemIds, nextCart);
+		const nextItemIds = new Set(nextCart.items.map((item) => item.id));
+		let nextSelected: Set<string>;
+
+		if (pendingRestoreSelectionRef.current) {
+			// Khôi phục lựa chọn từ nháp checkout (H1) thắng mọi cơ chế gộp khác.
+			nextSelected = new Set(
+				pendingRestoreSelectionRef.current.filter((id) => nextItemIds.has(id)),
+			);
+			pendingRestoreSelectionRef.current = null;
+		} else if (storedSelectionRef.current) {
+			const stored = storedSelectionRef.current;
+			const knownItemIds = new Set(stored.knownItemIds);
+			nextSelected = new Set(stored.selectedItemIds.filter((id) => nextItemIds.has(id)));
+			nextItemIds.forEach((id) => {
+				if (!knownItemIds.has(id)) {
+					nextSelected.add(id);
+				}
+			});
+		} else {
+			nextSelected = reconcileSelection(selectedRef.current, prevCartItemIds, nextCart);
+		}
+
 		cartRef.current = nextCart;
 		selectedRef.current = nextSelected;
 		setCart(nextCart);
 		setSelectedItems(nextSelected);
+		persistSelection(nextSelected, nextCart);
 	};
 
 	useEffect(() => {
+		const identity = user
+			? String((user as any).id || user.email || user.userName || "").trim().toLowerCase()
+			: "";
+		storageIdentityRef.current = identity || null;
+		storedSelectionRef.current = identity ? readStoredCartSelection(identity) : null;
+
 		if (user) {
-			
 			loadCart();
 		} else {
-			
 			cartRef.current = null;
 			setCart(null);
 			selectedRef.current = new Set<string>();
@@ -132,10 +224,10 @@ export const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
 			const addedItem = updatedCart.items.find((item) => item.product.id === productId);
 
 			if (addedItem) {
-				
 				const onlySelected = new Set<string>([addedItem.id]);
 				selectedRef.current = onlySelected;
 				setSelectedItems(onlySelected);
+				persistSelection(onlySelected, updatedCart);
 			}
 
 			toast.success("Đã thêm vào giỏ hàng và chọn sản phẩm");
@@ -181,6 +273,12 @@ export const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
 			await cartService.clearCart();
 			cartRef.current = null;
 			setCart(null);
+			selectedRef.current = new Set<string>();
+			setSelectedItems(new Set());
+			storedSelectionRef.current = null;
+			if (storageIdentityRef.current) {
+				removeStoredCartSelection(storageIdentityRef.current);
+			}
 			toast.success("Đã xóa toàn bộ giỏ hàng");
 		} catch (error) {
 			logApiError("Error clearing cart:", error);
@@ -219,6 +317,20 @@ export const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
 		}
 		selectedRef.current = newSet;
 		setSelectedItems(newSet);
+		persistSelection(newSet);
+	};
+
+	const restoreSelectedItems = (itemIds: string[]) => {
+		const currentCart = cartRef.current;
+		if (!currentCart) {
+			pendingRestoreSelectionRef.current = itemIds;
+			return;
+		}
+		const validIds = new Set(currentCart.items.map((item) => item.id));
+		const restored = new Set(itemIds.filter((id) => validIds.has(id)));
+		selectedRef.current = restored;
+		setSelectedItems(restored);
+		persistSelection(restored, currentCart);
 	};
 
 	const selectAllItems = () => {
@@ -227,12 +339,14 @@ export const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
 		const allSelected = new Set(currentCart.items.map((item) => item.id));
 		selectedRef.current = allSelected;
 		setSelectedItems(allSelected);
+		persistSelection(allSelected, currentCart);
 	};
 
 	const unselectAllItems = () => {
 		const emptySelection = new Set<string>();
 		selectedRef.current = emptySelection;
 		setSelectedItems(emptySelection);
+		persistSelection(emptySelection);
 	};
 
 	const refreshCart = async () => {
@@ -252,6 +366,7 @@ export const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
 		getSelectedTotalPrice,
 		getSelectedTotalItems,
 		toggleSelectItem,
+		restoreSelectedItems,
 		selectAllItems,
 		unselectAllItems,
 		refreshCart,

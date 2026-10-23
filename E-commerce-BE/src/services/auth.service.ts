@@ -13,6 +13,7 @@ import { UserUtils } from "../utils/validation/convertUsername";
 import cacheService from "../services/cache.service";
 import emailService from "../services/email.service";
 import { TokenReq } from "../dto/req/token";
+import { bumpTokenVersion, getTokenVersion, isTokenRevoked } from "../utils/tokenRevocation";
 import axios from "axios";
 import { notificationService } from "./notification.service";
 
@@ -27,12 +28,13 @@ class AuthService {
 		VALIDATION.isRequired(email, "Email");
 		VALIDATION.isEmail(email);
 		VALIDATION.isPasswordStrong(password);
+		VALIDATION.isPhoneNumberValid(phoneNumber);
 		const existing = await this.userRepo.findOneBy({ email });
 		if (existing) throw new ApiException(ErrorCode.BAD_REQUEST, "Email already in use");
 		const userName = UserUtils.generateBaseUsername(firstName);
 		const fullName = `${firstName} ${lastName}`;
 		if (await this.userRepo.findOneBy({ phoneNumber: String(phoneNumber) })) {
-			throw new ApiException(ErrorCode.VALIDATION_PhoneNumber);
+			throw new ApiException(ErrorCode.PHONE_ALREADY_EXISTS);
 		}
 		const hashedPassword = await bcrypt.hash(password, 10);
 		const user = this.userRepo.create({ ...dto, userName, fullName, password: hashedPassword });
@@ -91,18 +93,21 @@ class AuthService {
 		}
 		const { password: _, ...userData } = user;
 
-		const { accessToken, refreshToken } = this._generateTokens(user.id, user.email, user.role);
+		const { accessToken, refreshToken } = await this._generateTokens(user.id, user.email, user.role);
 		return { user: userData, accessToken, refreshToken };
 	}
 
-	private _generateTokens(userId: string, email: string, role: string) {
+	private async _generateTokens(userId: string, email: string, role: string) {
 		const secret: jwt.Secret = process.env.JWT_SECRET!;
 		if (!secret) throw new ApiException(ErrorCode.INTERNAL_ERROR, "JWT secret not configured");
 
 		const accessExpiresIn = process.env.JWT_EXPIRATION || "15m";
 		const refreshExpiresIn = process.env.JWT_REFRESH_EXPIRATION || "7d";
 
-		const payload = { userId, email, role };
+		// `tv` = phiên bản token hiện tại của user (xem utils/tokenRevocation):
+		// đổi mật khẩu sẽ tăng phiên bản và thu hồi mọi token đã phát hành trước đó.
+		const tv = await getTokenVersion(userId);
+		const payload = { userId, email, role, tv };
 
 
 		const accessToken = jwt.sign(payload, secret, { expiresIn: accessExpiresIn } as jwt.SignOptions);
@@ -112,17 +117,33 @@ class AuthService {
 		return { accessToken, refreshToken };
 	}
 
-	async logout(dto: TokenReq) {
-		const { token } = dto;
+	async logout(dto: TokenReq & { refreshToken?: string }) {
+		const { token, refreshToken } = dto;
 		if (!token) {
 			throw new ApiException(ErrorCode.BAD_REQUEST, "Token is required");
 		}
 		try {
-			const decoded = jwt.verify(token, process.env.JWT_SECRET!) as { exp: number };
-			const ttl = Math.max(Math.ceil((decoded.exp * 1000 - Date.now()) / 1000), 0);
-			await cacheService.set(`blacklist:${token}`, true, ttl);
+			await this._blacklistToken(token);
 		} catch (err) {
 			throw new ApiException(ErrorCode.INTERNAL_ERROR, "Failed to logout");
+		}
+		// B1: thu hồi luôn refresh token của phiên hiện tại, nếu không phiên
+		// "đã đăng xuất" vẫn hồi sinh được bằng refresh token cũ.
+		// Refresh token hết hạn/không hợp lệ thì bỏ qua — mục tiêu logout vẫn đạt.
+		if (refreshToken) {
+			try {
+				await this._blacklistToken(refreshToken);
+			} catch {
+				// bỏ qua: refresh token đã không còn dùng được
+			}
+		}
+	}
+
+	private async _blacklistToken(token: string): Promise<void> {
+		const decoded = jwt.verify(token, process.env.JWT_SECRET!) as { exp: number };
+		const ttl = Math.max(Math.ceil((decoded.exp * 1000 - Date.now()) / 1000), 0);
+		if (ttl > 0) {
+			await cacheService.set(`blacklist:${token}`, true, ttl);
 		}
 	}
 
@@ -145,10 +166,14 @@ class AuthService {
 		if (isBlack) {
 			throw new ApiException(ErrorCode.UNAUTHORIZED, "Refresh token has been revoked");
 		}
+		// B3: token phát hành trước lần đổi mật khẩu gần nhất đã bị thu hồi.
+		if (await isTokenRevoked(payload.userId, payload.tv)) {
+			throw new ApiException(ErrorCode.UNAUTHORIZED, "Refresh token has been revoked");
+		}
 		const ttlOld = Math.max(Math.ceil((payload.exp * 1000 - Date.now()) / 1000), 0);
 		await cacheService.set(`blacklist:${oldRefreshToken}`, true, ttlOld);
 
-		return this._generateTokens(payload.userId, payload.email, payload.role);
+		return await this._generateTokens(payload.userId, payload.email, payload.role);
 	}
 
 	async forgotPassword(dto: ForgotPasswordReq) {
@@ -192,6 +217,11 @@ class AuthService {
 		await this.userRepo.save(user);
 
 		await cacheService.del(redisKey);
+
+		// B8: reset mật khẩu cũng thu hồi mọi token đã phát hành trước thời điểm
+		// reset (cùng cơ chế B3 ở changePassword) — phiên đăng nhập cũ không được
+		// sống sót sau khi mật khẩu đã bị đặt lại qua OTP.
+		await bumpTokenVersion(user.id);
 
 		return { message: "Password has been reset successfully." };
 	}
@@ -243,7 +273,7 @@ class AuthService {
 		}
 
 		const { password: _, ...userData } = user;
-		const { accessToken, refreshToken } = this._generateTokens(user.id, user.email, user.role);
+		const { accessToken, refreshToken } = await this._generateTokens(user.id, user.email, user.role);
 		return { user: userData, accessToken, refreshToken };
 	}
 }

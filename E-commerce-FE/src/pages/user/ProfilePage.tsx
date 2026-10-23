@@ -31,23 +31,83 @@ import {
 	Woman,
 	Settings,
 	Star,
+	CheckCircle,
 } from "@mui/icons-material";
 import { useAuth } from "../../contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import Layout from "../../components/layout/Layout";
 import { avatarService, AvatarHistory } from "../../services/avatarService";
+import { userService } from "../../services/userService";
+import { getApiErrorMessage } from "../../utils/apiError";
 import { tokens } from "../../theme/tokens";
 import toast from "react-hot-toast";
 
 const { Title, Text, Paragraph } = Typography;
 
 const ProfilePage: React.FC = () => {
-	const { user } = useAuth();
+	const { user, logout } = useAuth();
 	const navigate = useNavigate();
 	const [avatarHistory, setAvatarHistory] = useState<AvatarHistory[]>([]);
 	const [historyModalOpen, setHistoryModalOpen] = useState(false);
 	const [loading, setLoading] = useState(false);
 	const fileInputRef = useRef<HTMLInputElement>(null);
+
+	// ---- Đổi mật khẩu (E1) ----
+	const [pwModalOpen, setPwModalOpen] = useState(false);
+	const [pwForm, setPwForm] = useState({ currentPassword: "", newPassword: "", confirmPassword: "" });
+	const [pwErrors, setPwErrors] = useState<{ currentPassword?: string; newPassword?: string; confirmPassword?: string }>({});
+	const [pwSubmitting, setPwSubmitting] = useState(false);
+	const [pwSuccess, setPwSuccess] = useState(false);
+
+	const openChangePassword = () => {
+		setPwForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
+		setPwErrors({});
+		setPwSuccess(false);
+		setPwModalOpen(true);
+	};
+
+	const handleChangePassword = async () => {
+		const errors: typeof pwErrors = {};
+		if (!pwForm.currentPassword) errors.currentPassword = "Vui lòng nhập mật khẩu hiện tại";
+		if (!pwForm.newPassword) errors.newPassword = "Vui lòng nhập mật khẩu mới";
+		else if (pwForm.newPassword === pwForm.currentPassword)
+			errors.newPassword = "Mật khẩu mới phải khác mật khẩu hiện tại";
+		if (!pwForm.confirmPassword) errors.confirmPassword = "Vui lòng nhập lại mật khẩu mới";
+		else if (pwForm.confirmPassword !== pwForm.newPassword)
+			errors.confirmPassword = "Mật khẩu nhập lại không khớp";
+		setPwErrors(errors);
+		if (Object.keys(errors).length > 0) return;
+
+		setPwSubmitting(true);
+		try {
+			await userService.changePassword({
+				currentPassword: pwForm.currentPassword,
+				newPassword: pwForm.newPassword,
+				confirmPassword: pwForm.confirmPassword,
+			});
+			// B3: BE thu hồi mọi token (kể cả phiên này) sau khi đổi mật khẩu —
+			// báo rõ cho người dùng và đưa về /login khi họ bấm "Đăng nhập lại".
+			setPwSuccess(true);
+		} catch (error: any) {
+			const errorCode = error?.response?.data?.errorCode;
+			const message = getApiErrorMessage(error, "Đổi mật khẩu thất bại. Vui lòng thử lại.");
+			if (errorCode === "PASSWORD_WEAK") {
+				setPwErrors({ newPassword: message });
+			} else if (message === "Current password is incorrect") {
+				setPwErrors({ currentPassword: message });
+			} else {
+				toast.error(message);
+			}
+		} finally {
+			setPwSubmitting(false);
+		}
+	};
+
+	const handleRelogin = async () => {
+		setPwModalOpen(false);
+		await logout();
+		navigate("/login", { replace: true });
+	};
 
 	const handleAvatarUpload = () => {
 		fileInputRef.current?.click();
@@ -325,6 +385,7 @@ const ProfilePage: React.FC = () => {
 											size="large"
 											block
 											icon={<Lock sx={{ fontSize: 18 }} />}
+											onClick={openChangePassword}
 											style={{
 												borderRadius: "12px",
 												height: "48px",
@@ -531,6 +592,136 @@ const ProfilePage: React.FC = () => {
 						</Col>
 					</Row>
 				</div>
+
+				<Modal
+					title={
+						<div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+							<Lock sx={{ fontSize: 20 }} />
+							<span>Đổi mật khẩu</span>
+						</div>
+					}
+					open={pwModalOpen}
+					onCancel={() => !pwSubmitting && setPwModalOpen(false)}
+					footer={null}
+					width={480}
+					destroyOnClose
+				>
+					{pwSuccess ? (
+						<div style={{ textAlign: "center", padding: "16px 8px" }}>
+							<CheckCircle sx={{ fontSize: 56, color: tokens.colors.success.main, marginBottom: "12px" }} />
+							<Title level={4} style={{ marginTop: 0 }}>
+								Đổi mật khẩu thành công!
+							</Title>
+							<Paragraph style={{ color: tokens.colors.text.secondary }}>
+								Vì lý do bảo mật, phiên đăng nhập hiện tại đã bị thu hồi. Vui lòng đăng nhập lại
+								bằng mật khẩu mới.
+							</Paragraph>
+							<Button
+								type="primary"
+								size="large"
+								block
+								onClick={handleRelogin}
+								style={{
+									background: tokens.gradients.primary,
+									border: "none",
+									borderRadius: "12px",
+									height: "48px",
+									fontWeight: "600",
+									marginTop: "8px",
+								}}
+							>
+								Đăng nhập lại
+							</Button>
+						</div>
+					) : (
+						<div>
+							<div style={{ marginBottom: "16px" }}>
+								<Text strong>Mật khẩu hiện tại</Text>
+								<Input.Password
+									value={pwForm.currentPassword}
+									onChange={(e) => {
+										setPwForm({ ...pwForm, currentPassword: e.target.value });
+										if (pwErrors.currentPassword)
+											setPwErrors({ ...pwErrors, currentPassword: undefined });
+									}}
+									placeholder="Nhập mật khẩu hiện tại"
+									status={pwErrors.currentPassword ? "error" : undefined}
+									autoComplete="current-password"
+									style={{ marginTop: "6px", borderRadius: "10px", height: "44px" }}
+								/>
+								{pwErrors.currentPassword && (
+									<Text type="danger" style={{ display: "block", marginTop: "4px", fontSize: "13px" }}>
+										{pwErrors.currentPassword}
+									</Text>
+								)}
+							</div>
+							<div style={{ marginBottom: "16px" }}>
+								<Text strong>Mật khẩu mới</Text>
+								<Input.Password
+									value={pwForm.newPassword}
+									onChange={(e) => {
+										setPwForm({ ...pwForm, newPassword: e.target.value });
+										if (pwErrors.newPassword)
+											setPwErrors({ ...pwErrors, newPassword: undefined });
+									}}
+									placeholder="Nhập mật khẩu mới"
+									status={pwErrors.newPassword ? "error" : undefined}
+									autoComplete="new-password"
+									style={{ marginTop: "6px", borderRadius: "10px", height: "44px" }}
+								/>
+								{pwErrors.newPassword ? (
+									<Text type="danger" style={{ display: "block", marginTop: "4px", fontSize: "13px" }}>
+										{pwErrors.newPassword}
+									</Text>
+								) : (
+									<Text type="secondary" style={{ display: "block", marginTop: "4px", fontSize: "13px" }}>
+										Ít nhất 8 ký tự, gồm chữ thường, chữ HOA và số.
+									</Text>
+								)}
+							</div>
+							<div style={{ marginBottom: "8px" }}>
+								<Text strong>Nhập lại mật khẩu mới</Text>
+								<Input.Password
+									value={pwForm.confirmPassword}
+									onChange={(e) => {
+										setPwForm({ ...pwForm, confirmPassword: e.target.value });
+										if (pwErrors.confirmPassword)
+											setPwErrors({ ...pwErrors, confirmPassword: undefined });
+									}}
+									placeholder="Nhập lại mật khẩu mới"
+									status={pwErrors.confirmPassword ? "error" : undefined}
+									autoComplete="new-password"
+									style={{ marginTop: "6px", borderRadius: "10px", height: "44px" }}
+									onPressEnter={handleChangePassword}
+								/>
+								{pwErrors.confirmPassword && (
+									<Text type="danger" style={{ display: "block", marginTop: "4px", fontSize: "13px" }}>
+										{pwErrors.confirmPassword}
+									</Text>
+								)}
+							</div>
+							<Space style={{ width: "100%", justifyContent: "flex-end", marginTop: "16px" }}>
+								<Button onClick={() => setPwModalOpen(false)} disabled={pwSubmitting} style={{ borderRadius: "10px", height: "44px" }}>
+									Hủy
+								</Button>
+								<Button
+									type="primary"
+									loading={pwSubmitting}
+									onClick={handleChangePassword}
+									style={{
+										background: tokens.gradients.primary,
+										border: "none",
+										borderRadius: "10px",
+										height: "44px",
+										fontWeight: "600",
+									}}
+								>
+									Đổi mật khẩu
+								</Button>
+							</Space>
+						</div>
+					)}
+				</Modal>
 
 				<Modal
 					title={

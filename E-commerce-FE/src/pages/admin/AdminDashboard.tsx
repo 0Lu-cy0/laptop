@@ -43,6 +43,9 @@ interface DashboardStats {
 	totalCustomers: number;
 	totalProducts: number;
 	totalBanners: number;
+	deliveredRate: number;
+	cancelledRate: number;
+	averageOrderValue: number;
 }
 
 interface OrderItem {
@@ -188,7 +191,11 @@ const AdminDashboard: React.FC = () => {
 		totalCustomers: 0,
 		totalProducts: 0,
 		totalBanners: 0,
+		deliveredRate: 0,
+		cancelledRate: 0,
+		averageOrderValue: 0,
 	});
+	const [ordersError, setOrdersError] = useState<string | null>(null);
 	const [recentOrders, setRecentOrders] = useState<OrderItem[]>([]);
 	const [banners, setBanners] = useState<any[]>([]);
 
@@ -200,6 +207,7 @@ const AdminDashboard: React.FC = () => {
 			const productsResponse = await laptopService.getAllLaptops({
 				page: 1,
 				limit: 12,
+				includeAllStatuses: true,
 			});
 
 			
@@ -210,55 +218,75 @@ const AdminDashboard: React.FC = () => {
 			setBanners(bannersResponse.data?.items || []);
 
 			
+			const baseStats = {
+				totalProducts: productsResponse.pagination?.total || productsResponse.products?.length || 0,
+				totalCustomers:
+					(usersResponse as any).total ??
+					(usersResponse as any).pagination?.total ??
+					(usersResponse as any).users?.length ??
+					0,
+				totalBanners: bannersResponse.data?.items?.length || 0,
+			};
+
 			try {
 				const ordersResponse = await orderService.getAllOrders({ limit: 1000 });
+				const orders = ordersResponse.orders || [];
+				// A11: doanh thu tính theo totalAmount (trường API thật trả) — trước đây
+				// đọc order.total không tồn tại nên tổng luôn 0 ₫.
+				const totalRevenue = orders.reduce(
+					(sum: number, order: any) => sum + (order.totalAmount || 0),
+					0,
+				);
+				const deliveredCount = orders.filter((o: any) => o.status === "DELIVERED").length;
+				const cancelledCount = orders.filter((o: any) => o.status === "CANCELLED").length;
+				const billableCount = orders.length - cancelledCount;
 
-				const newStats = {
-					totalProducts: productsResponse.pagination?.total || productsResponse.products?.length || 0,
-					totalCustomers: (usersResponse as any).total || 0,
-					totalOrders: ordersResponse.orders?.length || 0,
-					totalRevenue:
-						ordersResponse.orders?.reduce((sum: number, order: any) => sum + (order.total || 0), 0) ||
-						0,
-					totalBanners: bannersResponse.data?.items?.length || 0,
-				};
+				setStats({
+					...baseStats,
+					totalOrders: orders.length,
+					totalRevenue,
+					deliveredRate: orders.length > 0 ? (deliveredCount / orders.length) * 100 : 0,
+					cancelledRate: orders.length > 0 ? (cancelledCount / orders.length) * 100 : 0,
+					averageOrderValue: billableCount > 0 ? totalRevenue / billableCount : 0,
+				});
+				setOrdersError(null);
 
-				setStats(newStats);
-
-				
-				const processedOrders: OrderItem[] = (ordersResponse.orders || [])
-					.filter((order: RawOrderItem) => order && (order.id || order._id)) 
+				const processedOrders: OrderItem[] = orders
+					.filter((order: RawOrderItem) => order && (order.id || order._id))
 					.slice(0, 5)
 					.map(
 						(order: RawOrderItem): OrderItem => ({
 							id: order.id || order._id || Math.random().toString(),
-							customer: order.customer || order.customerName || order.userName || "Không xác định",
-							total: order.total || order.totalAmount || order.amount || 0,
-							status: order.status || "pending",
+							customer:
+								order.customer ||
+								order.customerName ||
+								(order as any).user?.fullName ||
+								(order as any).customer?.fullName ||
+								order.userName ||
+								"Không xác định",
+							total: order.totalAmount || order.total || order.amount || 0,
+							status: order.status || "PENDING",
 						}),
 					);
 
 				setRecentOrders(processedOrders);
-			} catch (orderError) {
-				
+			} catch (orderError: any) {
+				// Không còn số liệu mẫu/số cứng: lỗi tải đơn thì để 0 và báo rõ trên UI.
 				setStats({
-					totalProducts: productsResponse.pagination?.total || productsResponse.products?.length || 0,
-					totalCustomers: (usersResponse as any).total || 0,
-					totalOrders: 1234, 
-					totalRevenue: 1250000000, 
-					totalBanners: bannersResponse.data?.items?.length || 0,
+					...baseStats,
+					totalOrders: 0,
+					totalRevenue: 0,
+					deliveredRate: 0,
+					cancelledRate: 0,
+					averageOrderValue: 0,
 				});
+				setOrdersError(
+					orderError?.response?.data?.message || "Không tải được dữ liệu đơn hàng",
+				);
 			}
 		} catch (error) {
 			console.error("Error fetching dashboard data:", error);
-			
-			setStats({
-				totalRevenue: 1250000000,
-				totalOrders: 1234,
-				totalCustomers: 5678,
-				totalProducts: 89,
-				totalBanners: 0,
-			});
+			setOrdersError("Không tải được dữ liệu tổng quan");
 		} finally {
 			setLoading(false);
 		}
@@ -267,15 +295,6 @@ const AdminDashboard: React.FC = () => {
 	useEffect(() => {
 		fetchDashboardData();
 	}, [fetchDashboardData]);
-
-	
-	const mockRecentOrders: OrderItem[] = [
-		{ id: "1", customer: "Nguyễn Văn A", total: 25000000, status: "pending" },
-		{ id: "2", customer: "Trần Thị B", total: 18000000, status: "confirmed" },
-		{ id: "3", customer: "Lê Văn C", total: 32000000, status: "shipping" },
-		{ id: "4", customer: "Phạm Thị D", total: 15000000, status: "delivered" },
-		{ id: "5", customer: "Hoàng Văn E", total: 28000000, status: "cancelled" },
-	];
 
 	const formatPrice = (price: number) => {
 		return new Intl.NumberFormat("vi-VN", {
@@ -287,22 +306,19 @@ const AdminDashboard: React.FC = () => {
 
 	const getStatusChip = (status: string) => {
 		const statusConfig = {
-			pending: { label: "Chờ xử lý", color: "warning" as const },
-			confirmed: { label: "Đã xác nhận", color: "info" as const },
-			shipping: { label: "Đang giao", color: "primary" as const },
-			delivered: { label: "Đã giao", color: "success" as const },
-			cancelled: { label: "Đã hủy", color: "error" as const },
+			PENDING: { label: "Chờ xử lý", color: "warning" as const },
+			CONFIRMED: { label: "Đã xác nhận", color: "info" as const },
+			PROCESSING: { label: "Đang xử lý", color: "info" as const },
+			SHIPPED: { label: "Đang giao", color: "primary" as const },
+			DELIVERED: { label: "Đã giao", color: "success" as const },
+			CANCELLED: { label: "Đã hủy", color: "error" as const },
 		};
 
-		const config = statusConfig[status as keyof typeof statusConfig] || statusConfig.pending;
+		const config = statusConfig[status as keyof typeof statusConfig] || statusConfig.PENDING;
 		return <Chip label={config.label} color={config.color} size="small" />;
 	};
 
-	const displayRecentOrders = (
-		recentOrders && recentOrders.length > 0
-			? recentOrders.filter((order) => order && order.id) 
-			: mockRecentOrders
-	).slice(0, 5); 
+	const displayRecentOrders = recentOrders.filter((order) => order && order.id).slice(0, 5);
 
 	if (loading) {
 		return (
@@ -352,14 +368,29 @@ const AdminDashboard: React.FC = () => {
 				</Typography>
 			</Box>
 
+			{ordersError && (
+				<Box
+					role="alert"
+					sx={{
+						mb: 3,
+						p: 2,
+						borderRadius: 2,
+						backgroundColor: tokens.colors.error.bg,
+						color: tokens.colors.error.dark,
+						fontWeight: 500,
+					}}
+				>
+					{ordersError} — các chỉ số đơn hàng/doanh thu đang hiển thị 0. Kiểm tra kết nối rồi tải
+					lại trang.
+				</Box>
+			)}
+
 			<Grid container spacing={3}>
 				<Grid item xs={12} sm={6} lg={2.4}>
 					<StatsCard
 						title="Tổng doanh thu"
 						value={formatPrice(stats.totalRevenue)}
 						icon={<AttachMoney />}
-						change="+12.5%"
-						changeType="increase"
 						color="success"
 					/>
 				</Grid>
@@ -369,8 +400,6 @@ const AdminDashboard: React.FC = () => {
 						title="Đơn hàng"
 						value={stats.totalOrders.toLocaleString()}
 						icon={<ShoppingCart />}
-						change="+8.2%"
-						changeType="increase"
 						color="primary"
 					/>
 				</Grid>
@@ -380,8 +409,6 @@ const AdminDashboard: React.FC = () => {
 						title="Khách hàng"
 						value={stats.totalCustomers.toLocaleString()}
 						icon={<People />}
-						change="+15.3%"
-						changeType="increase"
 						color="warning"
 					/>
 				</Grid>
@@ -391,8 +418,6 @@ const AdminDashboard: React.FC = () => {
 						title="Sản phẩm"
 						value={stats.totalProducts.toLocaleString()}
 						icon={<Inventory />}
-						change="+3.1%"
-						changeType="increase"
 						color="error"
 					/>
 				</Grid>
@@ -402,8 +427,6 @@ const AdminDashboard: React.FC = () => {
 						title="Banner"
 						value={stats.totalBanners.toLocaleString()}
 						icon={<ViewCarousel />}
-						change="+5.0%"
-						changeType="increase"
 						color="secondary"
 					/>
 				</Grid>
@@ -438,6 +461,11 @@ const AdminDashboard: React.FC = () => {
 								</IconButton>
 							</Box>
 							<List sx={{ p: 0 }}>
+								{displayRecentOrders.length === 0 && (
+									<Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
+										Chưa có đơn hàng nào.
+									</Typography>
+								)}
 								{displayRecentOrders.map((order, index) => (
 									<React.Fragment key={order.id}>
 										<ListItem
@@ -580,15 +608,15 @@ const AdminDashboard: React.FC = () => {
 									}}
 								>
 									<Typography variant="body2" sx={{ opacity: 0.9 }}>
-										Tỷ lệ hoàn thành đơn hàng
+										Tỷ lệ đơn đã giao
 									</Typography>
 									<Typography variant="body2" sx={{ fontWeight: 600 }}>
-										85%
+										{stats.deliveredRate.toFixed(1)}%
 									</Typography>
 								</Box>
 								<LinearProgress
 									variant="determinate"
-									value={85}
+									value={stats.deliveredRate}
 									sx={{
 										height: 6,
 										borderRadius: 3,
@@ -610,15 +638,15 @@ const AdminDashboard: React.FC = () => {
 									}}
 								>
 									<Typography variant="body2" sx={{ opacity: 0.9 }}>
-										Mục tiêu doanh thu tháng
+										Tỷ lệ đơn bị hủy
 									</Typography>
 									<Typography variant="body2" sx={{ fontWeight: 600 }}>
-										72%
+										{stats.cancelledRate.toFixed(1)}%
 									</Typography>
 								</Box>
 								<LinearProgress
 									variant="determinate"
-									value={72}
+									value={stats.cancelledRate}
 									sx={{
 										height: 6,
 										borderRadius: 3,
@@ -640,15 +668,15 @@ const AdminDashboard: React.FC = () => {
 									}}
 								>
 									<Typography variant="body2" sx={{ opacity: 0.9 }}>
-										Đánh giá khách hàng
+										Giá trị đơn hàng trung bình
 									</Typography>
 									<Typography variant="body2" sx={{ fontWeight: 600 }}>
-										4.8/5
+										{formatPrice(stats.averageOrderValue)}
 									</Typography>
 								</Box>
 								<LinearProgress
 									variant="determinate"
-									value={96}
+									value={stats.totalOrders > 0 ? 100 : 0}
 									sx={{
 										height: 6,
 										borderRadius: 3,

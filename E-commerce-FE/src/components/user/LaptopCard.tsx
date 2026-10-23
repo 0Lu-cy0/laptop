@@ -356,7 +356,7 @@ const LaptopCard: React.FC<LaptopCardProps> = ({ laptop, onViewDetail }) => {
 						marginBottom: "14px",
 					}}
 				>
-					<Rate disabled defaultValue={parseFloat(laptop.rating)} style={{ fontSize: "15px" }} />
+					<Rate disabled value={Number(laptop.rating) || 0} style={{ fontSize: "15px" }} />
 					<Text
 						style={{
 							marginLeft: "10px",
@@ -365,7 +365,7 @@ const LaptopCard: React.FC<LaptopCardProps> = ({ laptop, onViewDetail }) => {
 							fontWeight: tokens.typography.fontWeight.medium,
 						}}
 					>
-						({laptop.reviewCount})
+						({Number(laptop.reviewCount) || 0})
 					</Text>
 				</div>
 

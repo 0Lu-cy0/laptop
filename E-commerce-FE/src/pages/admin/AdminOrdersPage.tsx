@@ -73,6 +73,8 @@ const AdminOrdersPage: React.FC = () => {
 	const [cancelling, setCancelling] = useState(false);
 	const [paymentStatusDialogOpen, setPaymentStatusDialogOpen] = useState(false);
 	const [newPaymentStatus, setNewPaymentStatus] = useState("");
+	// E6: dialog chi tiết đơn (nút "Xem chi tiết" trước đây không gắn onClick).
+	const [detailOrder, setDetailOrder] = useState<Order | null>(null);
 
 	const fetchOrders = useCallback(async () => {
 		try {
@@ -625,7 +627,12 @@ const AdminOrdersPage: React.FC = () => {
 											<TableCell>
 												<Box sx={{ display: "flex", gap: 1 }}>
 													<Tooltip title="Xem chi tiết">
-														<IconButton size="small" color="primary">
+														<IconButton
+															size="small"
+															color="primary"
+															aria-label={`Xem chi tiết đơn ${order.orderNumber || order.id}`}
+															onClick={() => setDetailOrder(order)}
+														>
 															<VisibilityIcon />
 														</IconButton>
 													</Tooltip>
@@ -795,6 +802,176 @@ const AdminOrdersPage: React.FC = () => {
 						>
 							{cancelling ? "Đang hủy..." : "Xác nhận hủy"}
 						</Button>
+					</DialogActions>
+				</Dialog>
+				<Dialog open={!!detailOrder} onClose={() => setDetailOrder(null)} maxWidth="md" fullWidth>
+					<DialogTitle>
+						Chi tiết đơn hàng #{detailOrder?.orderNumber || detailOrder?.id}
+					</DialogTitle>
+					<DialogContent dividers>
+						{detailOrder && (
+							<Box>
+								<Grid container spacing={2} sx={{ mb: 2 }}>
+									<Grid item xs={12} sm={6}>
+										<Typography variant="subtitle2" color="text.secondary">
+											Khách hàng
+										</Typography>
+										<Typography variant="body1" sx={{ fontWeight: 600 }}>
+											{detailOrder.customerName || "N/A"}
+										</Typography>
+										<Typography variant="body2" color="text.secondary">
+											{detailOrder.customerEmail || ""}
+										</Typography>
+										<Typography variant="body2" color="text.secondary">
+											{detailOrder.shippingPhone || ""}
+										</Typography>
+									</Grid>
+									<Grid item xs={12} sm={6}>
+										<Typography variant="subtitle2" color="text.secondary">
+											Địa chỉ giao hàng
+										</Typography>
+										<Typography variant="body2">
+											{[detailOrder.shippingAddress, detailOrder.shippingWard, detailOrder.shippingDistrict, detailOrder.shippingCity]
+												.filter(Boolean)
+												.join(", ") || "N/A"}
+										</Typography>
+									</Grid>
+									<Grid item xs={6} sm={3}>
+										<Typography variant="subtitle2" color="text.secondary">
+											Trạng thái đơn
+										</Typography>
+										<Chip
+											label={getStatusLabel(detailOrder.status)}
+											color={getStatusColor(detailOrder.status)}
+											size="small"
+										/>
+									</Grid>
+									<Grid item xs={6} sm={3}>
+										<Typography variant="subtitle2" color="text.secondary">
+											Thanh toán
+										</Typography>
+										<Chip
+											label={getPaymentStatusLabel(detailOrder.paymentStatus)}
+											color={getPaymentStatusColor(detailOrder.paymentStatus)}
+											size="small"
+										/>
+									</Grid>
+									<Grid item xs={6} sm={3}>
+										<Typography variant="subtitle2" color="text.secondary">
+											Phương thức
+										</Typography>
+										<Typography variant="body2">
+											{detailOrder.paymentMethod === "COD"
+												? "Thu hộ (COD)"
+												: detailOrder.paymentMethod === "MOMO"
+													? "MoMo"
+													: detailOrder.paymentMethod}
+										</Typography>
+									</Grid>
+									<Grid item xs={6} sm={3}>
+										<Typography variant="subtitle2" color="text.secondary">
+											Ngày tạo
+										</Typography>
+										<Typography variant="body2">
+											{new Date(detailOrder.createdAt).toLocaleString("vi-VN")}
+										</Typography>
+									</Grid>
+								</Grid>
+
+								<Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1 }}>
+									Sản phẩm trong đơn
+								</Typography>
+								<TableContainer component={Paper} variant="outlined" sx={{ mb: 2 }}>
+									<Table size="small">
+										<TableHead>
+											<TableRow>
+												<TableCell>Sản phẩm</TableCell>
+												<TableCell align="right">Đơn giá</TableCell>
+												<TableCell align="center">Số lượng</TableCell>
+												<TableCell align="right">Thành tiền</TableCell>
+											</TableRow>
+										</TableHead>
+										<TableBody>
+											{(detailOrder.items || []).map((item) => (
+												<TableRow key={item.id}>
+													<TableCell>
+														<Typography variant="body2" sx={{ fontWeight: 500 }}>
+															{item.productName}
+														</Typography>
+														<Typography variant="caption" color="text.secondary">
+															SKU: {item.productSku}
+														</Typography>
+													</TableCell>
+													<TableCell align="right">{formatPrice(item.price || 0)}</TableCell>
+													<TableCell align="center">{item.quantity}</TableCell>
+													<TableCell align="right">
+														{formatPrice(item.totalPrice || (item.price || 0) * item.quantity)}
+													</TableCell>
+												</TableRow>
+											))}
+											{(detailOrder.items || []).length === 0 && (
+												<TableRow>
+													<TableCell colSpan={4} align="center">
+														Không có sản phẩm
+													</TableCell>
+												</TableRow>
+											)}
+										</TableBody>
+									</Table>
+								</TableContainer>
+
+								<Box sx={{ maxWidth: 360, ml: "auto" }}>
+									<Box sx={{ display: "flex", justifyContent: "space-between", py: 0.5 }}>
+										<Typography variant="body2" color="text.secondary">
+											Tạm tính
+										</Typography>
+										<Typography variant="body2">{formatPrice(detailOrder.subtotalAmount || 0)}</Typography>
+									</Box>
+									<Box sx={{ display: "flex", justifyContent: "space-between", py: 0.5 }}>
+										<Typography variant="body2" color="text.secondary">
+											Phí vận chuyển
+										</Typography>
+										<Typography variant="body2">{formatPrice(detailOrder.shippingFee || 0)}</Typography>
+									</Box>
+									{(detailOrder.discountAmount || 0) > 0 && (
+										<Box sx={{ display: "flex", justifyContent: "space-between", py: 0.5 }}>
+											<Typography variant="body2" color="text.secondary">
+												Giảm giá
+											</Typography>
+											<Typography variant="body2" color="success.main">
+												-{formatPrice(detailOrder.discountAmount || 0)}
+											</Typography>
+										</Box>
+									)}
+									<Box
+										sx={{
+											display: "flex",
+											justifyContent: "space-between",
+											py: 1,
+											borderTop: "1px solid",
+											borderColor: "divider",
+											mt: 1,
+										}}
+									>
+										<Typography variant="body1" sx={{ fontWeight: 700 }}>
+											Tổng cộng
+										</Typography>
+										<Typography variant="body1" sx={{ fontWeight: 700, color: "success.main" }}>
+											{formatPrice(detailOrder.totalAmount || 0)}
+										</Typography>
+									</Box>
+								</Box>
+
+								{detailOrder.notes && (
+									<Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
+										Ghi chú của khách: {detailOrder.notes}
+									</Typography>
+								)}
+							</Box>
+						)}
+					</DialogContent>
+					<DialogActions sx={{ px: 3, pb: 2 }}>
+						<Button onClick={() => setDetailOrder(null)}>Đóng</Button>
 					</DialogActions>
 				</Dialog>
 			</Box>

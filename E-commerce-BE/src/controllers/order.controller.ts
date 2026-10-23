@@ -9,6 +9,81 @@ import { PaymentMethod, OrderStatus } from "../entities/Order";
 import { PaymentStatus } from "../common/PaymentStatus";
 import ApiResponse from "../dto/res/api.response";
 import { VALIDATION } from "../utils/validation/field.validation";
+import { ApiException } from "../exception/ApiException";
+import orderIdempotency from "../services/orderIdempotency.service";
+
+const DUPLICATE_REQUEST_MESSAGE = "Yêu cầu đặt hàng trùng đang được xử lý. Vui lòng thử lại sau ít giây.";
+const CONFLICT_MESSAGE = "Hệ thống đang bận xử lý đồng thời. Vui lòng thử lại sau ít giây.";
+
+function extractIdempotencyKey(req: Request): string | null {
+	const headerKey = req.headers["idempotency-key"];
+	const raw = (Array.isArray(headerKey) ? headerKey[0] : headerKey) || (req.body as any)?.idempotencyKey;
+	if (typeof raw !== "string") return null;
+	const key = raw.trim();
+	return key.length > 0 && key.length <= 200 ? key : null;
+}
+
+function isDeadlockError(error: any): boolean {
+	const driverError = (error as any)?.driverError ?? error;
+	if (driverError?.code === "ER_LOCK_DEADLOCK" || driverError?.code === "ER_LOCK_WAIT_TIMEOUT") return true;
+	if (driverError?.errno === 1213 || driverError?.errno === 1205) return true;
+	return /deadlock|lock wait timeout/i.test(String((error as any)?.message || ""));
+}
+
+/**
+ * Dịch lỗi tạo đơn ra response sạch (A16): message của ApiException là
+ * message đã kiểm duyệt nên giữ nguyên; lỗi DB thô (deadlock / lock wait
+ * timeout của MySQL) TUYỆT ĐỐI không lộ nguyên văn ra client — dịch
+ * thành 409 + message sạch; lỗi lạ còn lại trả 500 chung chung, chi
+ * tiết chỉ nằm ở log server.
+ */
+function sendOrderCreateError(res: Response, error: any, fallbackMessage: string) {
+	if (error instanceof ApiException) {
+		return res
+			.status(error.statusCode)
+			.json(ApiResponse.error(error.message, error.statusCode, error.errorCode));
+	}
+	if (isDeadlockError(error)) {
+		console.error("Order create hit DB deadlock/lock timeout:", error);
+		return res.status(409).json(ApiResponse.error(CONFLICT_MESSAGE, 409, "ORDER_PROCESSING_CONFLICT"));
+	}
+	console.error("Order create error:", error);
+	return res.status(500).json(ApiResponse.error(fallbackMessage, 500, "INTERNAL_ERROR"));
+}
+
+/**
+ * Mở đầu một lần thực thi idempotent: nếu (userId, key) đã có response
+ * lưu sẵn thì phát lại ngay (handled=true); nếu request trùng đang chạy
+ * thì chờ kết quả của nó, quá hạn trả 409 sạch (handled=true); nếu giữ
+ * được lock thì caller thực thi tiếp và phải storeResult/releaseLock.
+ */
+async function beginIdempotentExecution(
+	req: Request,
+	res: Response,
+	userId: string,
+): Promise<{ key: string | null; handled: boolean }> {
+	const key = extractIdempotencyKey(req);
+	if (!key) return { key: null, handled: false };
+
+	const stored = await orderIdempotency.getStoredResult(userId, key);
+	if (stored) {
+		res.status(stored.status).json(stored.body);
+		return { key, handled: true };
+	}
+
+	const acquired = await orderIdempotency.tryAcquireLock(userId, key);
+	if (!acquired) {
+		const waited = await orderIdempotency.waitForResult(userId, key);
+		if (waited) {
+			res.status(waited.status).json(waited.body);
+			return { key, handled: true };
+		}
+		res.status(409).json(ApiResponse.error(DUPLICATE_REQUEST_MESSAGE, 409, "DUPLICATE_ORDER_REQUEST"));
+		return { key, handled: true };
+	}
+
+	return { key, handled: false };
+}
 
 const orderService = new OrderService();
 
@@ -34,7 +109,7 @@ export const createOrder = async (req: Request, res: Response) => {
 		couponCode,
 	} = req.body;
 
-	if (!shippingAddress || !shippingWard || !shippingDistrict || !shippingCity || !shippingPhone || !customerName) {
+	if (!shippingAddress || !shippingWard || !shippingCity || !shippingPhone || !customerName) {
 		return res.status(400).json(ApiResponse.error("All shipping information is required"));
 	}
 
@@ -204,6 +279,15 @@ export const buyNow = async (req: Request, res: Response) => {
 		return res.status(400).json(ApiResponse.error("Invalid payment method"));
 	}
 
+	const idem = await beginIdempotentExecution(req, res, userId);
+	if (idem.handled) return;
+
+	const userLock = await orderIdempotency.acquireUserOrderLock(userId);
+	if (!userLock) {
+		if (idem.key) await orderIdempotency.releaseLock(userId, idem.key);
+		return res.status(409).json(ApiResponse.error(CONFLICT_MESSAGE, 409, "ORDER_PROCESSING_CONFLICT"));
+	}
+
 	try {
 		const result = await orderService.buyNow(userId, {
 			productId,
@@ -218,15 +302,19 @@ export const buyNow = async (req: Request, res: Response) => {
 				? "Mua ngay thành công! Bạn sẽ thanh toán khi nhận hàng. Email xác nhận đã được gửi."
 				: "Mua ngay thành công! Vui lòng sử dụng API thanh toán để hoàn tất. Email xác nhận đã được gửi.";
 
-		return res.status(201).json(ApiResponse.success(result, successMessage));
+		const body = ApiResponse.success(result, successMessage);
+		if (idem.key) await orderIdempotency.storeResult(userId, idem.key, 201, body);
+		await orderIdempotency.releaseUserOrderLock(userId, userLock);
+		return res.status(201).json(body);
 	} catch (error: any) {
-		console.error("Buy Now Error:", error);
+		await orderIdempotency.releaseUserOrderLock(userId, userLock);
+		if (idem.key) await orderIdempotency.releaseLock(userId, idem.key);
 
-		if (error.message.includes("địa chỉ giao hàng mặc định")) {
+		if (error?.message?.includes("địa chỉ giao hàng mặc định")) {
 			return res.status(400).json(ApiResponse.error(error.message));
 		}
 
-		return res.status(400).json(ApiResponse.error(error.message || "Failed to create buy now order"));
+		return sendOrderCreateError(res, error, "Failed to create buy now order");
 	}
 };
 
@@ -277,7 +365,7 @@ export const createOrderFromSelectedItems = async (req: Request, res: Response) 
 		return res.status(400).json(ApiResponse.error("Cart item IDs are required"));
 	}
 
-	if (!shippingAddress || !shippingWard || !shippingDistrict || !shippingCity || !shippingPhone || !customerName) {
+	if (!shippingAddress || !shippingWard || !shippingCity || !shippingPhone || !customerName) {
 		return res.status(400).json(ApiResponse.error("All shipping information is required"));
 	}
 
@@ -289,6 +377,15 @@ export const createOrderFromSelectedItems = async (req: Request, res: Response) 
 
 	if (!Object.values(PaymentMethod).includes(paymentMethod)) {
 		return res.status(400).json(ApiResponse.error("Invalid payment method"));
+	}
+
+	const idem = await beginIdempotentExecution(req, res, userId);
+	if (idem.handled) return;
+
+	const userLock = await orderIdempotency.acquireUserOrderLock(userId);
+	if (!userLock) {
+		if (idem.key) await orderIdempotency.releaseLock(userId, idem.key);
+		return res.status(409).json(ApiResponse.error(CONFLICT_MESSAGE, 409, "ORDER_PROCESSING_CONFLICT"));
 	}
 
 	try {
@@ -313,9 +410,14 @@ export const createOrderFromSelectedItems = async (req: Request, res: Response) 
 				? "Đặt hàng thành công từ các sản phẩm đã chọn! Bạn sẽ thanh toán khi nhận hàng."
 				: "Đặt hàng thành công từ các sản phẩm đã chọn! Vui lòng sử dụng API thanh toán để hoàn tất.";
 
-		return res.status(201).json(ApiResponse.success(result, successMessage));
+		const body = ApiResponse.success(result, successMessage);
+		if (idem.key) await orderIdempotency.storeResult(userId, idem.key, 201, body);
+		await orderIdempotency.releaseUserOrderLock(userId, userLock);
+		return res.status(201).json(body);
 	} catch (error: any) {
-		return res.status(error.status || 400).json(ApiResponse.error(error.message || "Failed to create order"));
+		await orderIdempotency.releaseUserOrderLock(userId, userLock);
+		if (idem.key) await orderIdempotency.releaseLock(userId, idem.key);
+		return sendOrderCreateError(res, error, "Failed to create order");
 	}
 };
 

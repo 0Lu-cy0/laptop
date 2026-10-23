@@ -48,19 +48,6 @@ interface BuyNowOrderResponse {
 
 export const orderService = {
 	
-	createOrder: async (orderData: {
-		shippingAddress: string;
-		shippingWard: string;
-		shippingDistrict: string;
-		shippingCity: string;
-		shippingPhone: string;
-		customerName: string;
-		paymentMethod: "MOMO" | "COD";
-	}): Promise<{ order: Order; paymentUrl?: string }> => {
-		const response = await api.post("/orders", orderData);
-		return response.data.data;
-	},
-
 	buyNow: async (orderData: BuyNowOrderData): Promise<BuyNowOrderResponse> => {
 		const response = await api.post("/orders/buy-now", orderData);
 		return response.data;

@@ -22,7 +22,7 @@ router.delete("/:id", authMiddleware, couponController.deleteCoupon);
 
 
 
-router.post("/apply", authMiddleware, asyncHandler(couponController.applyCoupon));
+router.post("/apply/:code", authMiddleware, asyncHandler(couponController.applyCoupon));
 
 router.post("/remove", authMiddleware, asyncHandler(couponController.removeCoupon));
 

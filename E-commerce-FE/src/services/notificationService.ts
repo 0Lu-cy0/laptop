@@ -53,6 +53,14 @@ class NotificationService {
 	async markAllAsRead(): Promise<void> {
 		await api.put("/notifications/mark-all-read");
 	}
+
+	async deleteNotification(id: string): Promise<void> {
+		await api.delete(`/notifications/${id}`);
+	}
+
+	async deleteAllRead(): Promise<void> {
+		await api.delete("/notifications/delete-all-read");
+	}
 }
 
 export const notificationService = new NotificationService();

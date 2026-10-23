@@ -34,7 +34,7 @@ export const updateProfile = async (req: Request, res: Response) => {
 export const getAllUsers = async (req: Request, res: Response) => {
 	const page = parseInt(req.query.page as string) || 1;
 	const limit = parseInt(req.query.limit as string) || 10;
-	const { role, status } = req.query;
+	const { role, status, accountStatus, search } = req.query;
 
 	const user = (req as any).user;
 	const userRole = user?.role;
@@ -44,7 +44,10 @@ export const getAllUsers = async (req: Request, res: Response) => {
 
 	const result = await UserService.getAllUsers(page, limit, {
 		role: role as string,
-		status: status as string,
+		// Hợp đồng A14: tham số chuẩn là "status"; "accountStatus" (tên FE
+		// AdminUsersPage đang gửi) được nhận như alias để bộ lọc không chết lặng.
+		status: (status as string) || (accountStatus as string),
+		search: search as string,
 	});
 	return res.status(200).json(new ApiResponse(true, "Users retrieved successfully", 200, undefined, result));
 };

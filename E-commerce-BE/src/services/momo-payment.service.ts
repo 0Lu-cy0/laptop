@@ -23,6 +23,15 @@ export interface MoMoPaymentResponse {
 	qrCodeUrl?: string;
 }
 
+/**
+ * Mock MoMo chỉ bật khi MOCK_MOMO_PAYMENT=true VÀ NODE_ENV=development.
+ * Dùng chung cho createPayment (sinh payUrl mock), trang giả lập
+ * GET /api/payment/momo/mock/:orderNumber và các route công cụ mock.
+ */
+export function isMockMomoEnabled(): boolean {
+	return process.env.MOCK_MOMO_PAYMENT === "true" && process.env.NODE_ENV === "development";
+}
+
 export class MoMoPaymentService {
 	private partnerCode: string;
 	private accessKey: string;
@@ -39,64 +48,14 @@ export class MoMoPaymentService {
 	async createPayment(paymentData: MoMoPaymentRequest): Promise<MoMoPaymentResponse> {
 		const { orderId, amount, orderInfo, redirectUrl, ipnUrl, extraData = "" } = paymentData;
 
-		const shouldMock = process.env.MOCK_MOMO_PAYMENT === "true";
-		if (shouldMock && process.env.NODE_ENV === "development") {
-
-			const successUrl = `${redirectUrl}${redirectUrl.includes("?") ? "&" : "?"}resultCode=0`;
-			const failUrl = `${redirectUrl}${redirectUrl.includes("?") ? "&" : "?"}resultCode=1`;
-
-			const mockPayUrl = `data:text/html,<html><head><script>
-				function handlePayment(resultCode) {
-					// Tạo form ẩn để POST callback
-					const form = document.createElement('form');
-					form.method = 'POST';
-					form.action = '${ipnUrl}';
-					form.style.display = 'none';
-					
-					const fields = {
-						orderId: '${orderId}',
-						resultCode: resultCode,
-						message: resultCode === 0 ? 'Success' : 'Failed',
-						transId: 'MOCK_' + Date.now(),
-						amount: ${Math.round(Number(amount))},
-						signature: 'mock_signature'
-					};
-					
-					for (const [key, value] of Object.entries(fields)) {
-						const input = document.createElement('input');
-						input.type = 'hidden';
-						input.name = key;
-						input.value = value;
-						form.appendChild(input);
-					}
-					
-					document.body.appendChild(form);
-					
-					// Submit form callback trước
-					form.submit();
-					
-					// Sau 500ms redirect về frontend
-					setTimeout(() => {
-						window.location.href = resultCode === 0 ? '${successUrl}' : '${failUrl}';
-					}, 500);
-				}
-			</script></head><body style="font-family:Arial;padding:20px;text-align:center">
-				<h2>🎉 Mock MoMo Payment</h2>
-				<p><strong>Order:</strong> ${orderId}</p>
-				<p><strong>Amount:</strong> ${Math.round(Number(amount)).toLocaleString()} VND</p>
-				<div style="margin:20px">
-					<button onclick="handlePayment(0)" 
-					   style="background:#d82d8b;color:white;padding:10px 20px;border:none;border-radius:5px;margin:10px;cursor:pointer;font-size:16px">
-					   ✅ Thanh toán thành công
-					</button>
-					<br><br>
-					<button onclick="handlePayment(1)" 
-					   style="background:#ccc;color:black;padding:10px 20px;border:none;border-radius:5px;margin:10px;cursor:pointer;font-size:16px">
-					   ❌ Thanh toán thất bại  
-					</button>
-				</div>
-				<p style="color:#666;font-size:12px">Development Mode - Mock Payment</p>
-			</body></html>`;
+		if (isMockMomoEnabled()) {
+			// Trang giả lập được phục vụ qua route thật của BE
+			// (GET /api/payment/momo/mock/:orderNumber) thay cho data: URL.
+			// Lý do: Chrome chặn điều hướng top-frame tới data: URL, và data
+			// URL bị cắt tại ký tự '#' đầu tiên nên trang mock cũ không dùng
+			// được bằng trình duyệt thật.
+			const apiBase = (process.env.API_URL || "").replace(/\/+$/, "");
+			const mockPayUrl = `${apiBase}/api/payment/momo/mock/${encodeURIComponent(orderId)}`;
 
 			return {
 				partnerCode: this.partnerCode,

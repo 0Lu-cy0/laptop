@@ -2,14 +2,14 @@ import { AppDataSource } from "../config/database";
 import { Review, ReviewStatus } from "../entities/Review";
 import { Product } from "../entities/Product";
 import { User } from "../entities/User";
-import { Order } from "../entities/Order";
+import { Order, OrderStatus } from "../entities/Order";
+import { ReviewLike, ReviewReaction } from "../entities/ReviewLike";
 import { OrderItem } from "../entities/OrderItem";
 import { ApiException } from "../exception/ApiException";
 import ErrorCode from "../exception/ErrorCode";
 import { CreateReviewReq, UpdateReviewReq, AdminReviewActionReq } from "../dto/req/review.req";
 import { ReviewRes, ReviewStatsRes } from "../dto/res/review.res";
 import { Not, In } from "typeorm";
-import { PaymentStatus } from "../common/PaymentStatus";
 
 export class ReviewService {
 	private reviewRepository = AppDataSource.getRepository(Review);
@@ -17,6 +17,7 @@ export class ReviewService {
 	private userRepository = AppDataSource.getRepository(User);
 	private orderRepository = AppDataSource.getRepository(Order);
 	private orderItemRepository = AppDataSource.getRepository(OrderItem);
+	private reviewLikeRepository = AppDataSource.getRepository(ReviewLike);
 
 	async createReview(userId: string, data: CreateReviewReq): Promise<ReviewRes> {
 		const product = await this.productRepository.findOne({
@@ -227,7 +228,7 @@ export class ReviewService {
 			.innerJoin("orderItem.order", "order")
 			.innerJoin("orderItem.product", "product")
 			.where("order.userId = :userId", { userId })
-			.andWhere("order.paymentStatus = :paymentStatus", { paymentStatus: PaymentStatus.COMPLETED })
+			.andWhere("order.status = :orderStatus", { orderStatus: OrderStatus.DELIVERED })
 			.select([
 				"orderItem.productId as productId",
 				"product.name as productName",
@@ -323,7 +324,18 @@ export class ReviewService {
 		await this.reviewRepository.remove(review);
 	}
 
-	async likeReview(reviewId: string, action: "like" | "dislike" | "remove"): Promise<ReviewRes> {
+	// Per-user reaction semantics (one row per user+review in review_likes):
+	//   action "like"/"dislike" sets the caller's reaction to that value;
+	//   repeating the same action is an idempotent no-op (count never grows
+	//   twice for one user); switching like<->dislike moves the count;
+	//   action "remove" clears whatever reaction the caller had (no-op if none).
+	// likeCount/dislikeCount on the review are adjusted by deltas so counts
+	// accumulated before per-user tracking existed are kept as the baseline.
+	async likeReview(
+		reviewId: string,
+		userId: string,
+		action: "like" | "dislike" | "remove",
+	): Promise<ReviewRes> {
 		const review = await this.reviewRepository.findOne({
 			where: { id: reviewId },
 			relations: ["user", "product"],
@@ -332,17 +344,36 @@ export class ReviewService {
 			throw new ApiException(ErrorCode.NOT_FOUND, "Không tìm thấy đánh giá");
 		}
 
-		if (action === "like") {
-			review.likeCount += 1;
-		} else if (action === "dislike") {
-			review.dislikeCount += 1;
-		} else if (action === "remove") {
-			if (review.likeCount > 0) review.likeCount -= 1;
+		const existing = await this.reviewLikeRepository.findOne({
+			where: { reviewId, userId },
+		});
+		const current: ReviewReaction | null = existing?.value ?? null;
+		const target: ReviewReaction | null =
+			action === "like" ? ReviewReaction.LIKE : action === "dislike" ? ReviewReaction.DISLIKE : null;
+
+		if (current !== target) {
+			if (current === ReviewReaction.LIKE) review.likeCount = Math.max(0, review.likeCount - 1);
+			if (current === ReviewReaction.DISLIKE) review.dislikeCount = Math.max(0, review.dislikeCount - 1);
+			if (target === ReviewReaction.LIKE) review.likeCount += 1;
+			if (target === ReviewReaction.DISLIKE) review.dislikeCount += 1;
+
+			if (target === null) {
+				if (existing) await this.reviewLikeRepository.remove(existing);
+			} else if (existing) {
+				existing.value = target;
+				await this.reviewLikeRepository.save(existing);
+			} else {
+				await this.reviewLikeRepository.save(
+					this.reviewLikeRepository.create({ reviewId, userId, value: target }),
+				);
+			}
+
+			await this.reviewRepository.save(review);
 		}
 
-		await this.reviewRepository.save(review);
-
-		return new ReviewRes(review);
+		const result = new ReviewRes(review);
+		result.userReaction = target;
+		return result;
 	}
 
 
@@ -352,7 +383,9 @@ export class ReviewService {
 			.innerJoin("orderItem.order", "order")
 			.where("order.userId = :userId", { userId })
 			.andWhere("orderItem.productId = :productId", { productId })
-			.andWhere("order.paymentStatus = :paymentStatus", { paymentStatus: PaymentStatus.COMPLETED })
+			// M2: nhất quán với cổng viết review (G3) — "đã mua" nghĩa là có
+			// đơn DELIVERED chứa sản phẩm, không phụ thuộc paymentStatus.
+			.andWhere("order.status = :orderStatus", { orderStatus: OrderStatus.DELIVERED })
 			.getOne();
 
 		return !!orderItem;

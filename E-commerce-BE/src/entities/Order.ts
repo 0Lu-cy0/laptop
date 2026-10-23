@@ -65,8 +65,11 @@ export class Order extends AbstractEntity {
 	@Column({ type: "varchar", length: 100 })
 	shippingWard!: string;
 
-	@Column({ type: "varchar", length: 100 })
-	shippingDistrict!: string;
+	// Cấp huyện đã bãi bỏ từ 01/07/2025 (cơ cấu 2 cấp, khớp Address.district
+	// sau cụm G1): cột giữ lại dạng nullable cho snapshot của địa chỉ legacy,
+	// đơn tạo từ địa chỉ kiểu G1 (không còn district) lưu NULL.
+	@Column({ type: "varchar", length: 100, nullable: true })
+	shippingDistrict?: string;
 
 	@Column({ type: "varchar", length: 100 })
 	shippingCity!: string;

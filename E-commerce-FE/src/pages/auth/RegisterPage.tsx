@@ -119,6 +119,7 @@ const RegisterPage: React.FC = () => {
 		register,
 		handleSubmit,
 		watch,
+		setError,
 		formState: { errors },
 	} = useForm<RegisterFormData>();
 
@@ -140,9 +141,21 @@ const RegisterPage: React.FC = () => {
 				navigate("/login");
 			}
 		} catch (error: any) {
-			
-			const errorMessage = error.response?.data?.message || error.message || "Đăng ký thất bại";
-			toast.error(errorMessage);
+			// D1 (FE): lỗi từ BE phải tới được người dùng — lỗi gắn với một trường
+			// thì hiện inline ngay dưới trường đó (nguyên văn message BE), còn lại
+			// mới toast. Trước đây lỗi trùng SĐT bị nuốt hẳn, không toast không inline.
+			const errorCode = error.response?.data?.errorCode as string | undefined;
+			const errorMessage =
+				error.response?.data?.message || error.message || "Đăng ký thất bại";
+			if (errorCode === "PHONE_NUMBER_ALREADY_EXISTS" || errorCode === "PHONE_NUMBER_INVALID") {
+				setError("phoneNumber", { type: "server", message: errorMessage });
+			} else if (errorCode === "EMAIL_INVALID" || /email/i.test(errorMessage)) {
+				setError("email", { type: "server", message: errorMessage });
+			} else if (errorCode === "PASSWORD_WEAK") {
+				setError("password", { type: "server", message: errorMessage });
+			} else {
+				toast.error(errorMessage);
+			}
 			console.error("Registration error:", error.response?.data || error);
 		} finally {
 			setLoading(false);
@@ -245,8 +258,9 @@ const RegisterPage: React.FC = () => {
 							{...register("phoneNumber", {
 								required: "Số điện thoại là bắt buộc",
 								pattern: {
-									value: /^[0-9]+$/,
-									message: "Số điện thoại không hợp lệ",
+									value: /^(0[35789])[0-9]{8}$/,
+									message:
+										"Số điện thoại phải gồm 10 chữ số, bắt đầu bằng 03, 05, 07, 08 hoặc 09",
 								},
 							})}
 							fullWidth

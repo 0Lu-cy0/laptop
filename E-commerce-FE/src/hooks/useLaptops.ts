@@ -12,6 +12,8 @@ interface UseLaptopsOptions {
 	search?: string;
 	sortBy?: string;
 	sortOrder?: string;
+	status?: string;
+	includeAllStatuses?: boolean;
 }
 
 export const useLaptops = (options: UseLaptopsOptions = {}) => {

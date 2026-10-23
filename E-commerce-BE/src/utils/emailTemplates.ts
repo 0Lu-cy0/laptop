@@ -66,7 +66,7 @@ export const getOTPEmailTemplate = (otp: string): string => {
             </div>
             <div class="content">
                 <p>Hello,</p>
-                <p>Thank you for registering with us. Please use the following One-Time Password (OTP) to complete your action. This OTP is valid for 5 minutes.</p>
+                <p>Thank you for registering with us. Please use the following One-Time Password (OTP) to complete your action. This OTP is valid for 10 minutes.</p>
                 <div class="otp-code">${otp}</div>
                 <p>If you did not request this OTP, please ignore this email.</p>
             </div>

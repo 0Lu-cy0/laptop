@@ -15,7 +15,10 @@ import WavingHandIcon from "@mui/icons-material/WavingHand";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import { notificationService, NotificationItem } from "../../services/notificationService";
+import { getApiErrorMessage } from "../../utils/apiError";
 import { colors, shadows } from "../../theme/tokens";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import toast from "react-hot-toast";
 
 const timeAgo = (iso: string): string => {
 	const diff = Date.now() - new Date(iso).getTime();
@@ -116,6 +119,19 @@ const NotificationBell: React.FC = () => {
 			navigate(actionUrl);
 		} else {
 			navigate("/orders");
+		}
+	};
+
+	const handleDelete = async (event: React.MouseEvent, item: NotificationItem) => {
+		event.stopPropagation();
+		try {
+			await notificationService.deleteNotification(item.id);
+			setItems((prev) => prev.filter((n) => n.id !== item.id));
+			if (!item.isRead) {
+				setUnreadCount((prev) => Math.max(0, prev - 1));
+			}
+		} catch (error: any) {
+			toast.error(getApiErrorMessage(error, "Không xoá được thông báo. Vui lòng thử lại."));
 		}
 	};
 
@@ -246,18 +262,47 @@ const NotificationBell: React.FC = () => {
 									{timeAgo(item.createdAt)}
 								</div>
 							</div>
-							{!item.isRead && (
-								<div
+							<div
+								style={{
+									display: "flex",
+									flexDirection: "column",
+									alignItems: "center",
+									gap: "2px",
+									flexShrink: 0,
+								}}
+							>
+								<button
+									type="button"
+									aria-label={`Xoá thông báo: ${item.title}`}
+									title="Xoá thông báo"
+									onClick={(e) => handleDelete(e, item)}
 									style={{
-										width: "8px",
-										height: "8px",
-										borderRadius: "50%",
-										background: colors.primary.main,
-										flexShrink: 0,
-										marginTop: "6px",
+										display: "flex",
+										alignItems: "center",
+										justifyContent: "center",
+										width: "28px",
+										height: "28px",
+										borderRadius: "8px",
+										border: "none",
+										background: "transparent",
+										cursor: "pointer",
+										color: colors.text.tertiary,
+										padding: 0,
 									}}
-								/>
-							)}
+								>
+									<DeleteOutlineIcon sx={{ fontSize: 17 }} />
+								</button>
+								{!item.isRead && (
+									<div
+										style={{
+											width: "8px",
+											height: "8px",
+											borderRadius: "50%",
+											background: colors.primary.main,
+										}}
+									/>
+								)}
+							</div>
 						</div>
 					);
 				})}

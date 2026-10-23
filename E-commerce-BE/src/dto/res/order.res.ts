@@ -13,7 +13,7 @@ export interface BuyNowOrderRes {
 	totalItems: number;
 	shippingAddress: string;
 	shippingWard: string;
-	shippingDistrict: string;
+	shippingDistrict: string | null;
 	shippingCity: string;
 	shippingPhone: string;
 	customerName: string;

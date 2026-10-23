@@ -17,8 +17,17 @@ export class Address extends AbstractEntity {
 	@Column({ type: "varchar", length: 100 })
 	ward!: string;
 
-	@Column({ type: "varchar", length: 100 })
-	district!: string;
+	// Cấp huyện đã bãi bỏ từ 01/07/2025 (cơ cấu 2 cấp): cột giữ lại dạng nullable
+	// để không phá dữ liệu cũ, địa chỉ mới theo dropdown hành chính không còn ghi.
+	@Column({ type: "varchar", length: 100, nullable: true })
+	district?: string;
+
+	// Mã hành chính theo danh mục Tổng cục Thống kê; địa chỉ cũ (text tự do) để null.
+	@Column({ type: "int", nullable: true })
+	provinceCode?: number;
+
+	@Column({ type: "int", nullable: true })
+	wardCode?: number;
 
 	@Column({ type: "varchar", length: 100 })
 	city!: string;

@@ -63,7 +63,7 @@ export class CouponController {
 
 	validateCoupon = asyncHandler(async (req: Request, res: Response) => {
 		const { code, orderAmount } = req.query;
-		const userId = (req as any).user?.id;
+		const userId = (req as any).user?.userId;
 
 		if (!code) {
 			const apiResponse = ApiResponse.error("Coupon code is required");
@@ -79,7 +79,7 @@ export class CouponController {
 	applyCoupon = asyncHandler(async (req: Request, res: Response) => {
 		const { code } = req.params;
 		const { orderNumber } = req.body;
-		const userId = (req as any).user?.id;
+		const userId = (req as any).user?.userId;
 
 		const result = await this.couponService.applyCoupon(code, userId, orderNumber);
 		const apiResponse = ApiResponse.success(result, "Coupon applied successfully");
@@ -89,7 +89,7 @@ export class CouponController {
 
 	removeCoupon = asyncHandler(async (req: Request, res: Response) => {
 		const { orderNumber } = req.body;
-		const userId = (req as any).user?.id;
+		const userId = (req as any).user?.userId;
 
 		const result = await this.couponService.removeCouponFromOrder(orderNumber, userId);
 		const apiResponse = ApiResponse.success(result, "Coupon removed successfully");
@@ -98,7 +98,7 @@ export class CouponController {
 	});
 
 	getSuggestedCoupons = asyncHandler(async (req: Request, res: Response) => {
-		const userId = (req as any).user?.id;
+		const userId = (req as any).user?.userId;
 		const { orderTotal, items } = req.body;
 
 		if (!orderTotal || !items || !Array.isArray(items)) {

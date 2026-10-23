@@ -28,7 +28,6 @@ import AddressPage from "./pages/user/AddressPage";
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminUsersPage from "./pages/admin/AdminUsersPage";
 import AdminLaptopsPage from "./pages/admin/AdminLaptopsPage";
-import AdminProductsPage from "./pages/admin/AdminProductsPage";
 import AdminOrdersPage from "./pages/admin/AdminOrdersPage";
 import AdminBannersPage from "./pages/admin/AdminBannersPage";
 import AdminCategoriesPage from "./pages/admin/AdminCategoriesPage";
@@ -39,6 +38,7 @@ import AdminReviewsPage from "./pages/admin/AdminReviewsPage";
 import AdminSecurityPage from "./pages/admin/AdminSecurityPage";
 import MyReviewsPage from "./pages/user/MyReviewsPage";
 import WishlistPage from "./pages/user/WishlistPage";
+import StoresPage from "./pages/user/StoresPage";
 import StepUpPage from "./pages/auth/StepUpPage";
 
 interface ProtectedRouteProps {
@@ -59,7 +59,31 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, adminOnly = f
 	}
 
 	if (adminOnly && user.role !== "admin") {
-		return <Navigate to="/" replace />;
+		// H4/C10: không đá về "/" im lặng — hiện rõ lý do không có quyền truy cập.
+		return (
+			<div
+				style={{
+					minHeight: "60vh",
+					display: "flex",
+					flexDirection: "column",
+					alignItems: "center",
+					justifyContent: "center",
+					gap: "12px",
+					padding: "24px",
+					textAlign: "center",
+				}}
+			>
+				<h2 style={{ margin: 0 }}>Bạn không có quyền truy cập trang quản trị</h2>
+				<p style={{ margin: 0, maxWidth: "480px" }}>
+					Trang này chỉ dành cho tài khoản quản trị viên. Bạn đang đăng nhập bằng tài khoản
+					khách hàng ({user.email}) — nếu bạn cần quyền quản trị, hãy liên hệ quản trị viên của
+					cửa hàng.
+				</p>
+				<a href="/" style={{ fontWeight: 600 }}>
+					Về trang chủ
+				</a>
+			</div>
+		);
 	}
 
 	return <>{children}</>;
@@ -92,6 +116,7 @@ const App: React.FC = () => {
 								<Route path="/home" element={<HomeWithRedirect />} />
 								<Route path="/products" element={<HomePage />} />
 								<Route path="/products/:id" element={<ProductDetailPage />} />
+								<Route path="/stores" element={<StoresPage />} />
 								<Route path="/login" element={<LoginPage />} />
 								<Route path="/register" element={<RegisterPage />} />
 								<Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -232,14 +257,6 @@ const App: React.FC = () => {
 									element={
 										<ProtectedRoute adminOnly>
 											<AdminLaptopsPage />
-										</ProtectedRoute>
-									}
-								/>
-								<Route
-									path="/admin/products"
-									element={
-										<ProtectedRoute adminOnly>
-											<AdminProductsPage />
 										</ProtectedRoute>
 									}
 								/>

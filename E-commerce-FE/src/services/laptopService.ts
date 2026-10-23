@@ -12,8 +12,16 @@ export const laptopService = {
 		search?: string;
 		sortBy?: string;
 		sortOrder?: string;
+		status?: string;
+		includeAllStatuses?: boolean;
 	}): Promise<{ products: Laptop[]; pagination: any }> => {
-		const response = await api.get("/products", { params });
+		// A5: BE chỉ đọc tham số `sortField` (product.controller.ts), FE lâu nay
+		// gửi `sortBy` nên sắp xếp không có tác dụng. Dịch tên tham số tại đây —
+		// phía gọi (HomePage, URL ?sortBy=) giữ nguyên, chỉ tên trên dây đổi.
+		const { sortBy, ...rest } = params ?? {};
+		const response = await api.get("/products", {
+			params: { ...rest, ...(sortBy ? { sortField: sortBy } : {}) },
+		});
 		return response.data.data;
 	},
 
@@ -64,18 +72,5 @@ export const laptopService = {
 			params: { isBestSeller: true, limit: 10 },
 		});
 		return response.data.data.products;
-	},
-
-	generateSlug: async (name: string): Promise<{ slug: string }> => {
-		const response = await api.post("/products/generate-slug", { name });
-		return response.data.data;
-	},
-
-	checkAvailability: async (data: {
-		sku?: string;
-		slug?: string;
-	}): Promise<{ skuAvailable: boolean; slugAvailable: boolean; available: boolean }> => {
-		const response = await api.post("/products/check-availability", data);
-		return response.data.data;
 	},
 };

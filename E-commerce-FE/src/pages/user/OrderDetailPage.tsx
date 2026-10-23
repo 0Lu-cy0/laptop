@@ -32,6 +32,8 @@ import {
 import { useNavigate, useParams } from "react-router-dom";
 import Layout from "../../components/layout/Layout";
 import { orderService } from "../../services/orderService";
+import { paymentService } from "../../services/paymentService";
+import toast from "react-hot-toast";
 import { Order } from "../../types";
 import { getApiErrorMessage, logApiError } from "../../utils/apiError";
 import { tokens } from "../../theme/tokens";
@@ -42,6 +44,7 @@ const OrderDetailPage: React.FC = () => {
 	const [order, setOrder] = useState<Order | null>(null);
 	const [loading, setLoading] = useState(true);
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
+	const [paying, setPaying] = useState(false);
 
 	useEffect(() => {
 		let cancelled = false;
@@ -225,6 +228,27 @@ const OrderDetailPage: React.FC = () => {
 
 	const statusConfig = getStatusConfig(order.status);
 	const paymentStatusConfig = getPaymentStatusConfig(order.paymentStatus);
+
+	// E3: nút thanh toán lại ngay tại chi tiết đơn — cùng điều kiện với thẻ
+	// đơn ở danh sách (BE chỉ tạo lại liên kết MoMo cho đơn PENDING + MoMo).
+	const canPayAgain = order.status === "PENDING" && order.paymentMethod === "MOMO";
+
+	const handlePayAgain = async () => {
+		try {
+			setPaying(true);
+			const result = await paymentService.createMoMoPaymentUrl(order.orderNumber);
+			if (result.paymentUrl) {
+				window.location.href = result.paymentUrl;
+				return;
+			}
+			toast.error("Không nhận được liên kết thanh toán từ máy chủ");
+		} catch (error: any) {
+			logApiError("OrderDetailPage pay again:", error);
+			toast.error(getApiErrorMessage(error, "Không thể tạo lại liên kết thanh toán"));
+		} finally {
+			setPaying(false);
+		}
+	};
 
 	return (
 		<Layout>
@@ -453,6 +477,19 @@ const OrderDetailPage: React.FC = () => {
 									{formatPrice(order.totalAmount)}
 								</Typography>
 							</Box>
+							{canPayAgain && (
+								<Button
+									variant="contained"
+									fullWidth
+									size="large"
+									startIcon={<PaymentIcon />}
+									disabled={paying}
+									onClick={handlePayAgain}
+									sx={{ mt: 3, minHeight: 44 }}
+								>
+									{paying ? "Đang tạo liên kết..." : "Thanh toán lại"}
+								</Button>
+							)}
 						</Paper>
 					</Grid>
 

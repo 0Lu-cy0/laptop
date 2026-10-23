@@ -1,6 +1,7 @@
 import { Repository } from "typeorm";
 import AppDataSource from "../config/database";
 import { Brand } from "../entities/Brand";
+import { Product } from "../entities/Product";
 import { ApiException } from "../exception/ApiException";
 import ErrorCode from "../exception/ErrorCode";
 import { BrandRes, BrandListRes } from "../dto/res/brand.res";
@@ -216,6 +217,19 @@ export class BrandService {
 		const brand = await this.brandRepository.findOne({ where: { id } });
 		if (!brand) {
 			throw new ApiException(ErrorCode.BRAND_NOT_FOUND, "Brand not found");
+		}
+
+		// Thương hiệu còn sản phẩm: chặn trước bằng 400 có lý do. Trước đây xoá
+		// thẳng xuống DB, lỗi FK tràn lên thành 500 nuốt nguyên nhân (lỗi A3).
+		const productCount = await AppDataSource.getRepository(Product).count({
+			where: { brandId: id },
+		});
+
+		if (productCount > 0) {
+			throw new ApiException(
+				ErrorCode.BRAND_HAS_PRODUCTS,
+				`Cannot delete brand with associated products (${productCount} product(s) still belong to this brand)`,
+			);
 		}
 
 		await this.brandRepository.delete(id);

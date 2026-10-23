@@ -126,14 +126,23 @@ class ReviewController {
 
 	likeReview = async (req: Request, res: Response, next: NextFunction) => {
 		try {
+			const userToken = (req as any).user;
+			const userId = userToken?.userId || userToken?.id;
 			const { id } = req.params;
-			const { action } = req.body;
 
-			if (!action || !["like", "dislike", "remove"].includes(action)) {
-				throw new ApiException(ErrorCode.BAD_REQUEST, "Action không hợp lệ");
+			if (!userId) {
+				throw new ApiException(ErrorCode.UNAUTHORIZED, "User not authenticated");
 			}
 
-			const review = await this.reviewService.likeReview(id, action);
+			// Express 5 leaves req.body undefined for body-less requests, so read
+			// the action defensively instead of destructuring (was a 500).
+			const action = (req.body as any)?.action;
+
+			if (!action || !["like", "dislike", "remove"].includes(action)) {
+				throw new ApiException(ErrorCode.BAD_REQUEST, "Action không hợp lệ. Chỉ chấp nhận: like, dislike, remove");
+			}
+
+			const review = await this.reviewService.likeReview(id, userId, action);
 
 			res.json(ApiResponse.success(review, "Thao tác thành công"));
 		} catch (error) {

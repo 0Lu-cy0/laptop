@@ -104,6 +104,14 @@ const CartPage: React.FC = () => {
 		}
 	};
 
+	// D8: khớp logic BE — miễn phí ship khi tổng tiền hàng >= ngưỡng
+	// FREE_SHIPPING_THRESHOLD (5.000.000₫); dưới ngưỡng, phí ship được tính
+	// theo khoảng cách tới địa chỉ giao hàng ở bước thanh toán, nên ở giỏ
+	// chỉ được hiển thị tạm tính chứ không ghi cứng "Miễn phí" như trước.
+	const FREE_SHIPPING_THRESHOLD = 5000000;
+	const selectedSubtotal = getSelectedTotalPrice();
+	const isFreeShipping = selectedSubtotal >= FREE_SHIPPING_THRESHOLD;
+
 	if (!cart || cart.items.length === 0) {
 		return (
 			<Layout>
@@ -284,7 +292,13 @@ const CartPage: React.FC = () => {
 
 							<Box sx={{ display: "flex", justifyContent: "space-between", mb: 1 }}>
 								<Typography>Phí vận chuyển:</Typography>
-								<Typography>Miễn phí</Typography>
+								<Typography sx={{ textAlign: "right" }}>
+									{getSelectedTotalItems() === 0
+										? "—"
+										: isFreeShipping
+											? "Miễn phí"
+											: "Tính theo địa chỉ ở bước thanh toán"}
+								</Typography>
 							</Box>
 
 							<Box sx={{ my: 2 }}>
@@ -343,20 +357,44 @@ const CartPage: React.FC = () => {
 
 							<Divider sx={{ my: 2 }} />
 
-							<Box sx={{ display: "flex", justifyContent: "space-between", mb: 3 }}>
-								<Typography variant="h6">Tổng thanh toán:</Typography>
+							<Box
+								sx={{
+									display: "flex",
+									justifyContent: "space-between",
+									mb: isFreeShipping ? 3 : 1,
+								}}
+							>
+								<Typography variant="h6">
+									{isFreeShipping ? "Tổng thanh toán:" : "Tổng tạm tính:"}
+								</Typography>
 								<Typography variant="h6" color="primary">
 									{formatPrice(calculateFinalPrice())}
 								</Typography>
 							</Box>
 
+							{!isFreeShipping && getSelectedTotalItems() > 0 && (
+								<Typography
+									variant="caption"
+									color="text.secondary"
+									sx={{ display: "block", mb: 3 }}
+								>
+									Chưa gồm phí vận chuyển — phí ship được tính theo địa chỉ
+									giao hàng ở bước thanh toán.
+								</Typography>
+							)}
+
 							{getSelectedTotalItems() === 0 ? (
 								<Alert severity="warning" sx={{ mb: 2 }}>
 									Vui lòng chọn ít nhất 1 sản phẩm để thanh toán
 								</Alert>
+							) : isFreeShipping ? (
+								<Alert severity="success" sx={{ mb: 2 }}>
+									Đơn hàng của bạn được miễn phí giao hàng
+								</Alert>
 							) : (
 								<Alert severity="info" sx={{ mb: 2 }}>
-									Miễn phí giao hàng cho đơn hàng trên 5 triệu VND
+									Miễn phí giao hàng cho đơn hàng từ 5 triệu VND — còn thiếu{" "}
+									{formatPrice(FREE_SHIPPING_THRESHOLD - selectedSubtotal)}
 								</Alert>
 							)}
 

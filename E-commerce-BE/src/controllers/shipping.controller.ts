@@ -6,15 +6,15 @@ import ErrorCode from "../exception/ErrorCode";
 export class ShippingController {
 	async calculateShipping(req: Request, res: Response) {
 		try {
-			const { address, district, city, orderTotal } = req.body;
+			const { address, district, city, ward, orderTotal } = req.body;
 
-			if (!address || !district || !city) {
+			if (!address || !city) {
 				throw new ApiException(ErrorCode.BAD_REQUEST, "Thiếu thông tin địa chỉ");
 			}
 
 			const total = parseFloat(orderTotal) || 0;
 
-			const result = await shippingService.calculateShippingFromAddress(address, district, city, total);
+			const result = await shippingService.calculateShippingFromAddress(address, district ?? null, city, total, ward);
 
 			res.json({
 				success: true,

@@ -331,7 +331,18 @@ export class NotificationService {
 		orderNumber: string,
 		type: NotificationType,
 		customMessage?: string,
+		customTitle?: string,
 	): Promise<NotificationRes> {
+		// D11: mỗi sự kiện đơn hàng có tiêu đề riêng đúng trạng thái đích,
+		// không còn dùng chung một tiêu đề "Cập nhật đơn hàng" cho mọi sự kiện.
+		const titles: Partial<Record<NotificationType, string>> = {
+			[NotificationType.ORDER_CREATED]: "Đơn hàng đã được tạo",
+			[NotificationType.ORDER_CONFIRMED]: "Đơn hàng đã được xác nhận",
+			[NotificationType.ORDER_SHIPPED]: "Đơn hàng đang được giao",
+			[NotificationType.ORDER_DELIVERED]: "Đơn hàng đã được giao",
+			[NotificationType.ORDER_CANCELLED]: "Đơn hàng đã bị hủy",
+		};
+
 		const messages = {
 			[NotificationType.ORDER_CREATED]: `Đơn hàng #${orderNumber} đã được tạo thành công`,
 			[NotificationType.ORDER_CONFIRMED]: `Đơn hàng #${orderNumber} đã được xác nhận`,
@@ -341,7 +352,7 @@ export class NotificationService {
 		};
 
 		return this.createNotification({
-			title: "Cập nhật đơn hàng",
+			title: customTitle || titles[type] || "Cập nhật đơn hàng",
 			message: customMessage || messages[type] || "Có cập nhật về đơn hàng của bạn",
 			type,
 			priority: NotificationPriority.HIGH,

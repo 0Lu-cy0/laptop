@@ -12,7 +12,8 @@ const { Title } = Typography;
 const AdminLaptopsPage: React.FC = () => {
 	const [formDialogOpen, setFormDialogOpen] = useState(false);
 	const [editingLaptop, setEditingLaptop] = useState<Laptop | null>(null);
-	const { laptops, loading, error } = useLaptops({ limit: 50 });
+	// A13: admin phải thấy mọi trạng thái sản phẩm (BE: includeAllStatuses=true).
+	const { laptops, loading, error } = useLaptops({ limit: 50, includeAllStatuses: true });
 
 	const handleCreateNew = () => {
 		setEditingLaptop(null);

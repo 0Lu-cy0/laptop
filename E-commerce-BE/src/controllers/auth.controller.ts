@@ -6,6 +6,7 @@ import { ForgotPasswordReq } from "../dto/req/forgotpassword.req";
 import { ResetPasswordReq } from "../dto/req/resetpassword.req";
 import ApiResponse from "../dto/res/api.response";
 import { LoginRes } from "../dto/res/login.response";
+import { LSID_COOKIE } from "../nckh/logRecord";
 
 const cookieOptions: CookieOptions = {
 	httpOnly: true,
@@ -34,6 +35,11 @@ class AuthController {
 		res.clearCookie("accessToken", { path: "/" });
 		res.clearCookie("refreshToken", { path: "/" });
 		res.clearCookie("refreshToken", { path: "/api/auth/refresh" });
+		// B7: xoá luôn cookie lsid của logger — nếu không, tài khoản đăng nhập
+		// tiếp theo trên cùng trình duyệt sẽ dùng chung lsid với tài khoản
+		// vừa đăng xuất, làm bẩn khâu trích phiên (logger chỉ sinh lsid mới
+		// khi cookie vắng mặt).
+		res.clearCookie(LSID_COOKIE, { path: "/" });
 	}
 
 	login = async (req: Request, res: Response) => {
@@ -60,7 +66,8 @@ class AuthController {
 		if (!token) {
 			return res.status(400).json(new ApiResponse(false, "No access token in cookies", 400));
 		}
-		await AuthService.logout({ token });
+		const refreshToken = req.cookies?.refreshToken as string | undefined;
+		await AuthService.logout({ token, refreshToken });
 
 		this._clearAuthCookies(res);
 		return res.status(200).json(new ApiResponse(true, "Logout successful", 200));

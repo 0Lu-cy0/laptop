@@ -9,6 +9,8 @@ export interface Address {
 	ward: string;
 	district: string;
 	province: string;
+	provinceCode: number | null;
+	wardCode: number | null;
 	postalCode: string | null;
 	isDefault: boolean;
 	type: string;
@@ -20,10 +22,16 @@ export interface Address {
 export interface CreateAddressRequest {
 	fullName: string;
 	phoneNumber: string;
-	province: string;
-	district: string;
-	ward: string;
 	street: string;
+	// Địa danh dạng text (tên chuẩn lấy từ danh mục khi có mã kèm theo).
+	// Khi sửa địa chỉ cũ mà không đổi tỉnh/xã, các trường này được bỏ qua
+	// (undefined) để BE giữ nguyên giá trị đã lưu.
+	province?: string;
+	district?: string;
+	ward?: string;
+	// Mã hành chính theo danh mục Tổng cục Thống kê (dropdown tỉnh → xã/phường).
+	provinceCode?: number;
+	wardCode?: number;
 	isDefault?: boolean;
 	notes?: string;
 }

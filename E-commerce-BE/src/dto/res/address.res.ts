@@ -6,6 +6,8 @@ export interface IAddressDto {
 	ward: string;
 	district: string;
 	city: string;
+	provinceCode?: number;
+	wardCode?: number;
 	postalCode?: string;
 	isDefault: boolean;
 	type: string;
@@ -22,6 +24,8 @@ export class AddressRes implements IAddressDto {
 	ward: string;
 	district: string;
 	city: string;
+	provinceCode?: number;
+	wardCode?: number;
 	postalCode?: string;
 	isDefault: boolean;
 	type: string;
@@ -40,8 +44,10 @@ export class AddressRes implements IAddressDto {
 			recipientPhone: address.recipientPhone,
 			streetAddress: address.streetAddress,
 			ward: address.ward,
-			district: address.district,
+			district: address.district ?? "",
 			city: address.city,
+			provinceCode: address.provinceCode ?? undefined,
+			wardCode: address.wardCode ?? undefined,
 			postalCode: address.postalCode,
 			isDefault: address.isDefault,
 			type: address.type,
@@ -57,9 +63,13 @@ export class AddressRes implements IAddressDto {
 			fullName: this.recipientName,
 			phoneNumber: this.recipientPhone,
 			street: this.streetAddress,
+			streetAddress: this.streetAddress,
 			ward: this.ward,
 			district: this.district,
 			province: this.city,
+			city: this.city,
+			provinceCode: this.provinceCode ?? null,
+			wardCode: this.wardCode ?? null,
 			postalCode: this.postalCode,
 			isDefault: this.isDefault,
 			type: this.type,

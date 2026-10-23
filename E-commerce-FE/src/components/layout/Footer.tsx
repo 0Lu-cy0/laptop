@@ -11,6 +11,7 @@ import AccessTimeIcon from "@mui/icons-material/AccessTime";
 import SendIcon from "@mui/icons-material/Send";
 import FavoriteIcon from "@mui/icons-material/Favorite";
 import ComputerIcon from "@mui/icons-material/Computer";
+import StorefrontIcon from "@mui/icons-material/Storefront";
 import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -418,6 +419,37 @@ const Footer: React.FC = () => {
 										</div>
 									</div>
 								))}
+							</div>
+
+														<div style={{ marginTop: "20px" }}>
+								<Link
+									href="/stores"
+									className="ftr-link"
+									style={{
+										color: colors.common.white,
+										fontSize: "15px",
+										fontWeight: "600",
+										textDecoration: "none",
+										display: "inline-flex",
+										alignItems: "center",
+										gap: "8px",
+										padding: "8px 0",
+										transition: `all ${transitions.css.normal}`,
+									}}
+									onClick={(e) => {
+										e.preventDefault();
+										navigate("/stores");
+								}}
+									onMouseEnter={(e) => {
+										e.currentTarget.style.transform = "translateX(4px)";
+								}}
+									onMouseLeave={(e) => {
+										e.currentTarget.style.transform = "translateX(0)";
+								}}
+								>
+									<StorefrontIcon sx={{ fontSize: 20, color: colors.common.white }} />
+									Hệ thống cửa hàng — xem tất cả cửa hàng
+								</Link>
 							</div>
 
 							<div

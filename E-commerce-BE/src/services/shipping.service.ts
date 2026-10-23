@@ -37,7 +37,7 @@ class ShippingService {
 		{ maxDistance: Infinity, fee: 80000 },
 	];
 
-	private freeShippingThreshold = parseFloat(process.env.FREE_SHIPPING_THRESHOLD || "500000");
+	private freeShippingThreshold = parseFloat(process.env.FREE_SHIPPING_THRESHOLD || "5000000");
 
 	private calculateHaversineDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
 		const R = 6371;
@@ -108,9 +108,18 @@ class ShippingService {
 		};
 	}
 
-	async geocodeAddress(address: string, district: string, city: string): Promise<{ lat: number; lng: number }> {
+	async geocodeAddress(
+		address: string,
+		district: string | null | undefined,
+		city: string,
+		ward?: string | null,
+	): Promise<{ lat: number; lng: number }> {
 		try {
-			const fullAddress = `${address}, ${district}, ${city}, Vietnam`;
+			// Địa chỉ kiểu G1 không còn district: bỏ qua phần trống và
+			// fallback theo ward/city thay vì chèn "null" vào truy vấn.
+			const fullAddress = [address, ward, district, city, "Vietnam"]
+				.filter((part) => !!part && `${part}`.trim().length > 0)
+				.join(", ");
 			const response = await axios.get("https://nominatim.openstreetmap.org/search", {
 				params: {
 					q: fullAddress,
@@ -158,11 +167,12 @@ class ShippingService {
 
 	async calculateShippingFromAddress(
 		address: string,
-		district: string,
+		district: string | null | undefined,
 		city: string,
 		orderTotal: number,
+		ward?: string | null,
 	): Promise<ShippingCalculation> {
-		const coordinates = await this.geocodeAddress(address, district, city);
+		const coordinates = await this.geocodeAddress(address, district, city, ward);
 		return this.calculateShipping(coordinates.lat, coordinates.lng, orderTotal);
 	}
 }

@@ -17,7 +17,7 @@ router.get("/my", authMiddleware, reviewController.getMyReviews);
 
 router.get("/products-to-review", authMiddleware, reviewController.getProductsToReview);
 
-router.post("/:id/like", reviewController.likeReview);
+router.post("/:id/like", authMiddleware, reviewController.likeReview);
 
 
 router.get("/product/:productId", reviewController.getProductReviews);

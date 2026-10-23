@@ -18,6 +18,7 @@ import {
 	Chip,
 	CircularProgress,
 	Avatar,
+	Autocomplete,
 	Fade,
 	Slide,
 	Divider,
@@ -32,7 +33,6 @@ import {
 	Phone as PhoneIcon,
 	Person as PersonIcon,
 	Star as StarIcon,
-	LocalShipping as LocalShippingIcon,
 	EditNote as EditNoteIcon,
 	StickyNote2 as StickyNoteIcon,
 } from "@mui/icons-material";
@@ -43,9 +43,13 @@ import { useForm } from "react-hook-form";
 import Layout from "../../components/layout/Layout";
 import { addressService, Address, CreateAddressRequest } from "../../services/addressService";
 import toast from "react-hot-toast";
-import MapPicker, { AddressComponents } from "../../components/user/MapPicker";
-import AddressAutocomplete, { AddressSuggestion } from "../../components/user/AddressAutocomplete";
-import { shippingService, ShippingCalculation } from "../../services/shippingService";
+import {
+	provinces as adminProvinces,
+	findProvince,
+	findWard,
+	AdminProvince,
+	AdminWard,
+} from "../../data/vietnamAdministrative";
 
 interface AddressFormData extends CreateAddressRequest {}
 
@@ -64,10 +68,12 @@ const AddressPage: React.FC = () => {
 	const [dialogOpen, setDialogOpen] = useState(false);
 	const [editingAddress, setEditingAddress] = useState<Address | null>(null);
 	const [submitting, setSubmitting] = useState(false);
-	const [selectedCoordinates, setSelectedCoordinates] = useState<{ lat: number; lng: number } | null>(null);
-	const [searchValue, setSearchValue] = useState("");
-	const [shippingInfo, setShippingInfo] = useState<ShippingCalculation | null>(null);
-	const [calculatingShipping, setCalculatingShipping] = useState(false);
+	const [selectedProvince, setSelectedProvince] = useState<AdminProvince | null>(null);
+	const [selectedWard, setSelectedWard] = useState<AdminWard | null>(null);
+	const [locationError, setLocationError] = useState("");
+	// Địa chỉ cũ (text tự do, chưa có mã hành chính): giữ mô tả gốc để hiển thị
+	// khi người dùng sửa mà không chọn lại tỉnh/xã.
+	const [legacyLocation, setLegacyLocation] = useState("");
 
 	const {
 		register,
@@ -100,126 +106,89 @@ const AddressPage: React.FC = () => {
 			setEditingAddress(address);
 			setValue("fullName", address.fullName);
 			setValue("phoneNumber", address.phoneNumber);
-			setValue("province", address.province);
-			setValue("district", address.district);
-			setValue("ward", address.ward);
 			setValue("street", address.street);
 			setValue("isDefault", address.isDefault);
 			setValue("notes", address.notes || "");
+			if (address.provinceCode) {
+				const province = findProvince(address.provinceCode) || null;
+				setSelectedProvince(province);
+				setSelectedWard(
+					province && address.wardCode
+						? findWard(province.code, address.wardCode) || null
+						: null,
+				);
+				setLegacyLocation("");
+			} else {
+				setSelectedProvince(null);
+				setSelectedWard(null);
+				setLegacyLocation(
+					[address.street, address.ward, address.district, address.province]
+						.filter(Boolean)
+						.join(", "),
+				);
+			}
 		} else {
 			setEditingAddress(null);
+			setSelectedProvince(null);
+			setSelectedWard(null);
+			setLegacyLocation("");
 			reset();
 		}
+		setLocationError("");
 		setDialogOpen(true);
 	};
 
 	const handleCloseDialog = () => {
 		setDialogOpen(false);
 		setEditingAddress(null);
-		setSelectedCoordinates(null);
-		setShippingInfo(null);
-		setSearchValue("");
+		setSelectedProvince(null);
+		setSelectedWard(null);
+		setLegacyLocation("");
+		setLocationError("");
 		reset();
 	};
 
-	const handleMapLocationSelect = async (lat: number, lng: number, addressComponents?: AddressComponents) => {
-		setSelectedCoordinates({ lat, lng });
-
-		// While editing an existing address, map data must never overwrite
-		// the fields already filled in (the picker used to auto-fill them
-		// from the current GPS position as soon as the dialog opened). Only
-		// coordinates + the shipping preview are refreshed in that case.
-		if (!editingAddress && addressComponents) {
-			if (addressComponents.province) {
-				setValue("province", addressComponents.province);
-			}
-			if (addressComponents.district) {
-				setValue("district", addressComponents.district);
-			}
-			if (addressComponents.ward) {
-				setValue("ward", addressComponents.ward);
-			}
-			if (addressComponents.street) {
-				setValue("street", addressComponents.street);
-			}
-
-			toast.success(
-				`Đã chọn vị trí: ${
-					addressComponents.fullAddress?.substring(0, 100) ||
-					"Tọa độ " + lat.toFixed(4) + ", " + lng.toFixed(4)
-				}`,
-			);
-		}
-
-		
-		await calculateShipping(lat, lng);
-	};
-
-	const calculateShipping = async (lat: number, lng: number) => {
-		try {
-			setCalculatingShipping(true);
-			const result = await shippingService.calculateShippingByCoordinates(lat, lng, 0);
-			setShippingInfo(result);
-			toast.success(
-				`📦 Phí ship: ${new Intl.NumberFormat("vi-VN", {
-					style: "currency",
-					currency: "VND",
-				}).format(result.shippingFee)} • Khoảng cách: ${result.distance.toFixed(1)}km`,
-			);
-		} catch (error: any) {
-			console.error("Error calculating shipping:", error);
-			toast.error("Không thể tính phí ship");
-			setShippingInfo(null);
-		} finally {
-			setCalculatingShipping(false);
-		}
-	};
-
-	const handleAddressSelect = async (suggestion: AddressSuggestion) => {
-		const lat = parseFloat(suggestion.lat);
-		const lng = parseFloat(suggestion.lon);
-
-		setSelectedCoordinates({ lat, lng });
-
-		
-		const addr = suggestion.address;
-
-		
-		const province = addr.city || addr.state || addr.town || addr.village || "";
-		
-		const district = addr.county || addr.city_district || addr.state_district || addr.suburb || "";
-		
-		const ward = addr.suburb || addr.village || "";
-		
-		const street = addr.road || "";
-
-		
-		if (province) setValue("province", province);
-		if (district) setValue("district", district);
-		if (ward) setValue("ward", ward);
-		if (street) setValue("street", street);
-
-		toast.success(`Đã chọn địa chỉ: ${suggestion.display_name.substring(0, 80)}...`);
-
-		
-		await calculateShipping(lat, lng);
-	};
-
 	const onSubmit = async (data: AddressFormData) => {
+		// Tỉnh/xã lấy từ dropdown hành chính (state riêng, không qua react-hook-form).
+		let payload: CreateAddressRequest = {
+			fullName: data.fullName,
+			phoneNumber: data.phoneNumber,
+			street: data.street,
+			notes: data.notes,
+			isDefault: data.isDefault,
+		};
+
+		if (selectedProvince && selectedWard) {
+			payload = {
+				...payload,
+				province: selectedProvince.name,
+				ward: selectedWard.name,
+				provinceCode: selectedProvince.code,
+				wardCode: selectedWard.code,
+			};
+		} else if (selectedProvince) {
+			setLocationError("Vui lòng chọn xã/phường");
+			return;
+		} else if (!(editingAddress && legacyLocation)) {
+			setLocationError("Vui lòng chọn tỉnh/thành phố và xã/phường");
+			return;
+		}
+		// Sửa địa chỉ cũ mà không chọn lại tỉnh/xã: không gửi trường địa danh,
+		// BE giữ nguyên tỉnh/xã đã lưu.
+
 		try {
 			setSubmitting(true);
 
 			if (editingAddress) {
-				await addressService.updateAddress(editingAddress.id, data);
+				await addressService.updateAddress(editingAddress.id, payload);
 				toast.success("Cập nhật địa chỉ thành công");
 			} else {
-				await addressService.addAddress(data);
+				await addressService.addAddress(payload);
 				toast.success("Thêm địa chỉ thành công");
 			}
 
-			
 			handleCloseDialog();
-			
+
 			await loadAddresses();
 		} catch (error: any) {
 			toast.error(error.message || "Có lỗi xảy ra");
@@ -743,225 +712,98 @@ const AddressPage: React.FC = () => {
 										<HomeIcon sx={{ fontSize: 18 }} /> Thông tin địa chỉ
 									</Typography>
 
-									<Box sx={{ mb: 3 }}>
-										<AddressAutocomplete
-											value={searchValue}
-											onChange={setSearchValue}
-											onSelectAddress={handleAddressSelect}
-											label="Tìm kiếm địa chỉ nhanh"
-											placeholder="Nhập địa chỉ để tìm kiếm (VD: 123 Nguyễn Huệ, Quận 1, TP.HCM)"
-										/>
-										<Typography
-											variant="caption"
-											color="text.secondary"
-											sx={{ display: "block", mt: 1 }}
-										>
-											Gợi ý: Gõ địa chỉ để tìm kiếm hoặc click vào bản đồ bên dưới
-										</Typography>
-									</Box>
-
-									<Box sx={{ mb: 3 }}>
-										<MapPicker
-											autoLocate={!editingAddress}
-											onLocationSelect={handleMapLocationSelect}
-											height="350px"
-											initialCenter={
-												selectedCoordinates
-													? [selectedCoordinates.lat, selectedCoordinates.lng]
-													: undefined
-											}
-										/>
-										{selectedCoordinates && (
-											<Typography
-												variant="caption"
-												color="text.secondary"
-												sx={{ display: "block", mt: 1, textAlign: "center" }}
-											>
-												Tọa độ đã chọn: {selectedCoordinates.lat.toFixed(6)},{" "}
-												{selectedCoordinates.lng.toFixed(6)}
-											</Typography>
-										)}
-									</Box>
-
-									{shippingInfo && (
-										<Box
-											sx={{
-												mb: 3,
-												p: 2,
-												bgcolor: tokens.colors.primary.bg,
-												borderRadius: 2,
-												border: `2px solid ${tokens.colors.primary.light}`,
-											}}
-										>
-											<Typography
-												variant="subtitle2"
-												sx={{
-													fontWeight: 600,
-													color: "primary.main",
-													mb: 1.5,
-													display: "flex",
-													alignItems: "center",
-													gap: 1,
-												}}
-											>
-												<LocalShippingIcon sx={{ fontSize: 18 }} /> Thông tin vận chuyển
-											</Typography>
-											<Grid container spacing={2}>
-												<Grid item xs={6} md={3}>
-													<Box
-														sx={{
-															textAlign: "center",
-															p: 1.5,
-															bgcolor: "background.paper",
-															borderRadius: 1.5,
-														}}
-													>
-														<Typography
-															variant="h6"
-															sx={{
-																color: "primary.main",
-																fontWeight: 700,
-															}}
-														>
-															{shippingInfo.distance.toFixed(1)} km
-														</Typography>
-														<Typography
-															variant="caption"
-															color="text.secondary"
-														>
-															Khoảng cách
-														</Typography>
-													</Box>
-												</Grid>
-												<Grid item xs={6} md={3}>
-													<Box
-														sx={{
-															textAlign: "center",
-															p: 1.5,
-															bgcolor: "background.paper",
-															borderRadius: 1.5,
-														}}
-													>
-														<Typography
-															variant="h6"
-															sx={{
-																color: "success.main",
-																fontWeight: 700,
-															}}
-														>
-															{shippingInfo.estimatedTime} phút
-														</Typography>
-														<Typography
-															variant="caption"
-															color="text.secondary"
-														>
-															Thời gian dự kiến
-														</Typography>
-													</Box>
-												</Grid>
-												<Grid item xs={12} md={6}>
-													<Box
-														sx={{
-															textAlign: "center",
-															p: 1.5,
-															bgcolor: shippingInfo.freeShipping
-																? "success.light"
-																: "background.paper",
-															borderRadius: 1.5,
-														}}
-													>
-														<Typography
-															variant="h6"
-															sx={{
-																color: shippingInfo.freeShipping
-																	? "success.dark"
-																	: "error.main",
-																fontWeight: 700,
-															}}
-														>
-															{shippingInfo.freeShipping
-																? "MIỄN PHÍ SHIP"
-																: new Intl.NumberFormat("vi-VN", {
-																		style: "currency",
-																		currency: "VND",
-																  }).format(shippingInfo.shippingFee)}
-														</Typography>
-														<Typography
-															variant="caption"
-															color="text.secondary"
-														>
-															Phí vận chuyển
-														</Typography>
-													</Box>
-												</Grid>
-											</Grid>
-											{calculatingShipping && (
+									<Grid container spacing={2}>
+										{legacyLocation && !selectedProvince && (
+											<Grid item xs={12}>
 												<Box
 													sx={{
-														display: "flex",
-														alignItems: "center",
-														gap: 1,
-														mt: 1,
-														justifyContent: "center",
+														p: 2,
+														bgcolor: tokens.colors.primary.bg,
+														borderRadius: 2,
+														border: `1px solid ${tokens.colors.divider}`,
 													}}
 												>
-													<CircularProgress size={16} />
-													<Typography variant="caption">
-														Đang tính phí ship...
+													<Typography variant="body2" sx={{ fontWeight: 600, mb: 0.5 }}>
+														Địa chỉ hiện tại (định dạng cũ)
+													</Typography>
+													<Typography variant="body2" color="text.secondary">
+														{legacyLocation}
+													</Typography>
+													<Typography
+														variant="caption"
+														color="text.secondary"
+														sx={{ display: "block", mt: 0.5 }}
+													>
+														Địa chỉ này được lưu trước khi áp dụng cơ cấu hành chính 2 cấp.
+														Nếu không chọn lại tỉnh/xã bên dưới, địa chỉ vẫn giữ nguyên khi lưu.
 													</Typography>
 												</Box>
-											)}
-										</Box>
-									)}
-									<Grid container spacing={2}>
-										<Grid item xs={12} md={4}>
-											<TextField
-												{...register("province", {
-													required: "Tỉnh/Thành phố là bắt buộc",
-												})}
-												fullWidth
-												label="Tỉnh/Thành phố"
-												error={!!errors.province}
-												helperText={errors.province?.message}
-												sx={{
-													"& .MuiOutlinedInput-root": {
-														borderRadius: 2,
-													},
+											</Grid>
+										)}
+										<Grid item xs={12} md={6}>
+											<Autocomplete
+												options={adminProvinces}
+												getOptionLabel={(option) => option.name}
+												isOptionEqualToValue={(option, value) => option.code === value.code}
+												value={selectedProvince}
+												onChange={(_, newValue) => {
+													setSelectedProvince(newValue);
+													setSelectedWard(null);
+													setLocationError("");
 												}}
+												renderInput={(params) => (
+													<TextField
+														{...params}
+														label="Tỉnh/Thành phố"
+														placeholder="Chọn tỉnh/thành phố"
+														error={!selectedProvince && !!locationError}
+														sx={{
+															"& .MuiOutlinedInput-root": {
+																borderRadius: 2,
+															},
+														}}
+													/>
+												)}
 											/>
 										</Grid>
-										<Grid item xs={12} md={4}>
-											<TextField
-												{...register("district", {
-													required: "Quận/Huyện là bắt buộc",
-												})}
-												fullWidth
-												label="Quận/Huyện"
-												error={!!errors.district}
-												helperText={errors.district?.message}
-												sx={{
-													"& .MuiOutlinedInput-root": {
-														borderRadius: 2,
-													},
+										<Grid item xs={12} md={6}>
+											<Autocomplete
+												options={selectedProvince ? selectedProvince.wards : []}
+												getOptionLabel={(option) => option.name}
+												isOptionEqualToValue={(option, value) => option.code === value.code}
+												value={selectedWard}
+												onChange={(_, newValue) => {
+													setSelectedWard(newValue);
+													if (newValue) setLocationError("");
 												}}
+												disabled={!selectedProvince}
+												renderInput={(params) => (
+													<TextField
+														{...params}
+														label="Xã/Phường/Đặc khu"
+														placeholder={
+															selectedProvince ? "Chọn xã/phường" : "Chọn tỉnh/thành phố trước"
+														}
+														error={!selectedWard && !!locationError}
+														helperText={
+															!selectedProvince ? "Chọn tỉnh/thành phố trước" : undefined
+														}
+														sx={{
+															"& .MuiOutlinedInput-root": {
+																borderRadius: 2,
+															},
+														}}
+													/>
+												)}
 											/>
 										</Grid>
-										<Grid item xs={12} md={4}>
-											<TextField
-												{...register("ward", {
-													required: "Phường/Xã là bắt buộc",
-												})}
-												fullWidth
-												label="Phường/Xã"
-												error={!!errors.ward}
-												helperText={errors.ward?.message}
-												sx={{
-													"& .MuiOutlinedInput-root": {
-														borderRadius: 2,
-													},
-												}}
-											/>
-										</Grid>
+										{locationError && (
+											<Grid item xs={12}>
+												<Typography variant="body2" color="error">
+													{locationError}
+												</Typography>
+											</Grid>
+										)}
 										<Grid item xs={12}>
 											<TextField
 												{...register("street", {

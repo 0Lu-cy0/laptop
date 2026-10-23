@@ -24,11 +24,6 @@ export const authService = {
 		await api.post("/auth/v1/logout");
 	},
 
-	refreshToken: async (): Promise<AuthResponse> => {
-		const response = await api.post("/auth/v1/refresh");
-		return response.data;
-	},
-
 	forgotPassword: async (email: string): Promise<any> => {
 		const response = await api.post("/auth/v1/forgot-password", { email });
 		if (response.data.success === false) {

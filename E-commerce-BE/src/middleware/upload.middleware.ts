@@ -1,4 +1,5 @@
 import multer from "multer";
+import ErrorCode from "../exception/ErrorCode";
 import path from "path";
 
 const storage = multer.memoryStorage();
@@ -32,19 +33,25 @@ export const handleUploadError = (err: any, req: any, res: any, next: any) => {
 		if (err.code === "LIMIT_FILE_SIZE") {
 			return res.status(400).json({
 				success: false,
+				errorCode: ErrorCode.BAD_REQUEST.code,
 				message: "File size too large. Maximum size is 5MB.",
+				statusCode: 400,
 			});
 		}
 		if (err.code === "LIMIT_FILE_COUNT") {
 			return res.status(400).json({
 				success: false,
+				errorCode: ErrorCode.BAD_REQUEST.code,
 				message: "Too many files. Maximum is 10 files.",
+				statusCode: 400,
 			});
 		}
 		if (err.code === "LIMIT_UNEXPECTED_FILE") {
 			return res.status(400).json({
 				success: false,
+				errorCode: ErrorCode.BAD_REQUEST.code,
 				message: `Unexpected field: ${err.field}. Expected field name.`,
+				statusCode: 400,
 			});
 		}
 	}
@@ -52,7 +59,9 @@ export const handleUploadError = (err: any, req: any, res: any, next: any) => {
 	if (err.message === "Only image files are allowed!") {
 		return res.status(400).json({
 			success: false,
+			errorCode: ErrorCode.BAD_REQUEST.code,
 			message: "Only image files are allowed!",
+			statusCode: 400,
 		});
 	}
 

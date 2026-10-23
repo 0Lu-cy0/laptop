@@ -12,6 +12,9 @@ export class ReviewRes {
 	isVerifiedPurchase!: boolean;
 	likeCount!: number;
 	dislikeCount!: number;
+	// Only populated by the like endpoint: the calling user's own reaction
+	// after the call ("like" | "dislike" | null). Undefined elsewhere.
+	userReaction?: "like" | "dislike" | null;
 	adminResponse?: string;
 	adminResponseAt?: Date;
 	createdAt!: Date;

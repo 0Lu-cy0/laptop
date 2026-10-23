@@ -25,6 +25,8 @@ export interface Review {
 	isVerifiedPurchase: boolean;
 	likeCount: number;
 	dislikeCount: number;
+	// Chỉ endpoint like mới điền (FIX cụm F): reaction của chính người gọi.
+	userReaction?: "like" | "dislike" | null;
 	adminResponse?: string;
 	adminResponseAt?: string;
 	createdAt: string;

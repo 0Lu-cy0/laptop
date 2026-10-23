@@ -8,9 +8,11 @@ import ErrorCode from "../exception/ErrorCode";
 import { UserRes } from "../dto/res/user.res";
 import { AddressRes, AddressListRes } from "../dto/res/address.res";
 import { CreateAddressReq, UpdateAddressReq } from "../dto/req/address.req";
+import { findProvince, findWard } from "../utils/administrative";
 import { UploadService } from "./upload.service";
 import bcrypt from "bcryptjs";
 import { VALIDATION } from "../utils/validation/field.validation";
+import { bumpTokenVersion } from "../utils/tokenRevocation";
 
 class UserService {
 	private userRepo = AppDataSource.getRepository(User);
@@ -48,7 +50,11 @@ class UserService {
 		});
 	}
 
-	async getAllUsers(page: number = 1, limit: number = 10, filters?: { role?: string; status?: string }) {
+	async getAllUsers(
+		page: number = 1,
+		limit: number = 10,
+		filters?: { role?: string; status?: string; search?: string },
+	) {
 		const queryBuilder = this.userRepo
 			.createQueryBuilder("user")
 			.select([
@@ -70,6 +76,15 @@ class UserService {
 
 		if (filters?.status) {
 			queryBuilder.andWhere("user.accountStatus = :status", { status: filters.status });
+		}
+
+		// A14: trước đây BE không đọc tham số search ở bất kỳ tầng nào nên ô tìm
+		// kiếm ở admin chết lặng. Tìm theo họ tên / email / SĐT / username.
+		if (filters?.search) {
+			queryBuilder.andWhere(
+				"(user.fullName LIKE :search OR user.email LIKE :search OR user.phoneNumber LIKE :search OR user.userName LIKE :search)",
+				{ search: `%${filters.search}%` },
+			);
 		}
 
 		const [users, total] = await queryBuilder
@@ -169,6 +184,10 @@ class UserService {
 
 		user.password = await bcrypt.hash(newPassword, 10);
 		await this.userRepo.save(user);
+
+		// B3: thu hồi mọi token đã phát hành trước thời điểm đổi mật khẩu
+		// (gồm cả phiên hiện tại) — người dùng phải đăng nhập lại bằng mật khẩu mới.
+		await bumpTokenVersion(userId);
 	}
 
 	async getAddresses(userId: string): Promise<AddressListRes> {
@@ -181,12 +200,51 @@ class UserService {
 	}
 
 	async addAddress(userId: string, addressData: CreateAddressReq): Promise<AddressRes> {
-		const requiredFields = ["fullName", "phoneNumber", "ward", "district", "street"];
+		const requiredFields = ["fullName", "phoneNumber", "street"];
 		const missingFields = requiredFields.filter((field) => !addressData[field as keyof CreateAddressReq]);
 
-		// city được lưu từ province || city nên tỉnh/thành phố là bắt buộc, tránh lưu city rỗng
-		if (!addressData.province && !addressData.city) {
-			missingFields.push("province");
+		// Đường mới (dropdown hành chính): có mã thì phải đủ cặp và ward phải thuộc province.
+		// Tên lưu xuống DB lấy từ danh mục TCTK, không tin tên do client gửi.
+		const hasProvinceCode = addressData.provinceCode !== undefined && addressData.provinceCode !== null;
+		const hasWardCode = addressData.wardCode !== undefined && addressData.wardCode !== null;
+		let resolvedWard = addressData.ward;
+		let resolvedCity = addressData.province || addressData.city || "";
+		let provinceCode: number | undefined;
+		let wardCode: number | undefined;
+
+		if (hasProvinceCode || hasWardCode) {
+			if (!hasProvinceCode || !hasWardCode) {
+				throw new ApiException(
+					ErrorCode.BAD_REQUEST,
+					"Cần chọn cả tỉnh/thành phố và xã/phường",
+				);
+			}
+			const province = findProvince(Number(addressData.provinceCode));
+			if (!province) {
+				throw new ApiException(
+					ErrorCode.BAD_REQUEST,
+					`Mã tỉnh/thành không hợp lệ: ${addressData.provinceCode}`,
+				);
+			}
+			const ward = findWard(province.code, Number(addressData.wardCode));
+			if (!ward) {
+				throw new ApiException(
+					ErrorCode.BAD_REQUEST,
+					"Xã/phường không thuộc tỉnh/thành phố đã chọn",
+				);
+			}
+			resolvedWard = ward.name;
+			resolvedCity = province.name;
+			provinceCode = province.code;
+			wardCode = ward.code;
+		} else {
+			// Đường cũ (text tự do, tương thích payload không có mã): vẫn bắt buộc ward + tỉnh/thành.
+			if (!addressData.ward) {
+				missingFields.push("ward");
+			}
+			if (!addressData.province && !addressData.city) {
+				missingFields.push("province");
+			}
 		}
 
 		if (missingFields.length > 0) {
@@ -216,9 +274,11 @@ class UserService {
 				recipientName: addressData.fullName,
 				recipientPhone: addressData.phoneNumber,
 				streetAddress: addressData.street,
-				ward: addressData.ward,
-				district: addressData.district,
-				city: addressData.province || addressData.city || "",
+				ward: resolvedWard,
+				district: addressData.district ?? null,
+				city: resolvedCity,
+				provinceCode,
+				wardCode,
 				postalCode: addressData.postalCode,
 				isDefault: shouldBeDefault,
 				type: addressData.type || "HOME",
@@ -257,10 +317,42 @@ class UserService {
 			if (updateData.fullName !== undefined) address.recipientName = updateData.fullName;
 			if (updateData.phoneNumber !== undefined) address.recipientPhone = updateData.phoneNumber;
 			if (updateData.street !== undefined) address.streetAddress = updateData.street;
-			if (updateData.ward !== undefined) address.ward = updateData.ward;
-			if (updateData.district !== undefined) address.district = updateData.district;
-			if (updateData.province !== undefined) address.city = updateData.province;
-			if (updateData.city !== undefined) address.city = updateData.city;
+			// Đường mã hành chính: gửi mã thì phải đủ cặp + ward thuộc province;
+			// tên chuẩn lấy từ danh mục TCTK và district (cấp huyện cũ) được xoá.
+			const hasProvinceCode = updateData.provinceCode !== undefined && updateData.provinceCode !== null;
+			const hasWardCode = updateData.wardCode !== undefined && updateData.wardCode !== null;
+			if (hasProvinceCode || hasWardCode) {
+				if (!hasProvinceCode || !hasWardCode) {
+					throw new ApiException(
+						ErrorCode.BAD_REQUEST,
+						"Cần chọn cả tỉnh/thành phố và xã/phường",
+					);
+				}
+				const province = findProvince(Number(updateData.provinceCode));
+				if (!province) {
+					throw new ApiException(
+						ErrorCode.BAD_REQUEST,
+						`Mã tỉnh/thành không hợp lệ: ${updateData.provinceCode}`,
+					);
+				}
+				const ward = findWard(province.code, Number(updateData.wardCode));
+				if (!ward) {
+					throw new ApiException(
+						ErrorCode.BAD_REQUEST,
+						"Xã/phường không thuộc tỉnh/thành phố đã chọn",
+					);
+				}
+				address.city = province.name;
+				address.ward = ward.name;
+				address.provinceCode = province.code;
+				address.wardCode = ward.code;
+				address.district = null;
+			} else {
+				if (updateData.ward !== undefined) address.ward = updateData.ward;
+				if (updateData.district !== undefined) address.district = updateData.district;
+				if (updateData.province !== undefined) address.city = updateData.province;
+				if (updateData.city !== undefined) address.city = updateData.city;
+			}
 			if (updateData.postalCode !== undefined) address.postalCode = updateData.postalCode;
 			if (updateData.isDefault !== undefined) address.isDefault = updateData.isDefault;
 			if (updateData.type !== undefined) address.type = updateData.type;
@@ -307,7 +399,10 @@ class UserService {
 		}
 
 		user.accountStatus = status as any;
-		return await this.userRepo.save(user);
+		const saved = await this.userRepo.save(user);
+		// A18: không trả hash mật khẩu trong response admin.
+		const { password: _password, ...safeUser } = saved;
+		return safeUser;
 	}
 
 	async updateProfile(userId: string, updateData: Partial<User>, file?: Express.Multer.File): Promise<UserRes> {

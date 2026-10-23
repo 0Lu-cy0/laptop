@@ -22,6 +22,7 @@ import {
 import { Edit, Delete, Visibility, Star } from "@mui/icons-material";
 import { Laptop } from "../../types";
 import { laptopService } from "../../services/laptopService";
+import { getApiErrorMessage } from "../../utils/apiError";
 import toast from "react-hot-toast";
 
 interface LaptopTableProps {
@@ -57,8 +58,10 @@ const LaptopTable: React.FC<LaptopTableProps> = ({ laptops, onEdit, onDelete, on
 			toast.success("Xóa laptop thành công");
 			onDelete(selectedLaptop.id);
 			onRefresh();
-		} catch (error) {
-			toast.error("Có lỗi xảy ra khi xóa laptop");
+		} catch (error: any) {
+			// A2 (FE): hiện nguyên văn message BE (vd 409 PRODUCT_HAS_RELATIONS
+			// kèm lý do + gợi ý INACTIVE), không nuốt thành lỗi chung chung.
+			toast.error(getApiErrorMessage(error, "Có lỗi xảy ra khi xóa laptop"));
 			console.error("Error deleting laptop:", error);
 		} finally {
 			setLoading(false);
@@ -67,13 +70,22 @@ const LaptopTable: React.FC<LaptopTableProps> = ({ laptops, onEdit, onDelete, on
 		}
 	};
 
-	const getStockStatus = (stock: number) => {
-		if (stock === 0) {
-			return <Chip label="Hết hàng" color="error" size="small" />;
-		} else if (stock <= 5) {
-			return <Chip label="Sắp hết" color="warning" size="small" />;
-		} else {
-			return <Chip label="Còn hàng" color="success" size="small" />;
+	// A13: cột Trạng thái hiển thị trạng thái thật của sản phẩm từ API
+	// (field status), không suy từ tồn kho như trước.
+	const getProductStatus = (laptop: Laptop) => {
+		switch (laptop.status) {
+			case "ACTIVE":
+				return <Chip label="Đang bán" color="success" size="small" />;
+			case "OUT_OF_STOCK":
+				return <Chip label="Hết hàng" color="error" size="small" />;
+			case "INACTIVE":
+				return <Chip label="Ngừng bán" color="default" size="small" />;
+			default:
+				return laptop.stock === 0 ? (
+					<Chip label="Hết hàng" color="error" size="small" />
+				) : (
+					<Chip label="Đang bán" color="success" size="small" />
+				);
 		}
 	};
 
@@ -137,10 +149,10 @@ const LaptopTable: React.FC<LaptopTableProps> = ({ laptops, onEdit, onDelete, on
 										variant="body2"
 										sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}
 									>
-										<Star color="warning" sx={{ fontSize: 16 }} /> {laptop.rating} ({laptop.reviews})
+										<Star color="warning" sx={{ fontSize: 16 }} /> {laptop.rating} ({laptop.reviewCount ?? 0} đánh giá)
 									</Typography>
 								</TableCell>
-								<TableCell>{getStockStatus(laptop.stock)}</TableCell>
+								<TableCell>{getProductStatus(laptop)}</TableCell>
 								<TableCell>
 									<Box sx={{ display: "flex", gap: 1 }}>
 										<IconButton
