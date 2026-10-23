@@ -1,4 +1,5 @@
 import api from "./api";
+import { getApiErrorMessage, logApiError } from "../utils/apiError";
 
 export interface Address {
 	id: string;
@@ -38,7 +39,10 @@ class AddressService {
 	}
 
 	async addAddress(addressData: CreateAddressRequest): Promise<Address> {
-		const response = await api.post("/users/addresses", addressData);
+		const response = await api.post("/users/addresses", addressData).catch((error) => {
+			logApiError("addressService.addAddress", error);
+			throw new Error(getApiErrorMessage(error, "Failed to add address"));
+		});
 		if (response.data.success === false) {
 			throw new Error(response.data.message || "Failed to add address");
 		}
@@ -46,7 +50,10 @@ class AddressService {
 	}
 
 	async updateAddress(id: string, addressData: UpdateAddressRequest): Promise<Address> {
-		const response = await api.put(`/users/addresses/${id}`, addressData);
+		const response = await api.put(`/users/addresses/${id}`, addressData).catch((error) => {
+			logApiError("addressService.updateAddress", error);
+			throw new Error(getApiErrorMessage(error, "Failed to update address"));
+		});
 		if (response.data.success === false) {
 			throw new Error(response.data.message || "Failed to update address");
 		}

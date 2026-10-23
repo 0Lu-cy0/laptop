@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Layout, Typography, Row, Col, Space, Button, Input, Divider } from "antd";
+import { Layout, Typography, Row, Col, Space, Button, Input } from "antd";
 import FacebookIcon from "@mui/icons-material/Facebook";
 import TwitterIcon from "@mui/icons-material/Twitter";
 import InstagramIcon from "@mui/icons-material/Instagram";
@@ -15,6 +15,8 @@ import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { storeLocationService, StoreLocation } from "../../services/storeLocationService";
+import { useNavigate } from "react-router-dom";
+import { categoryService, Category } from "../../services/categoryService";
 import { colors, gradients, shadows, transitions } from "../../theme/tokens";
 
 
@@ -35,10 +37,23 @@ const { Title, Text, Link } = Typography;
 
 const Footer: React.FC = () => {
 	const [storeLocation, setStoreLocation] = useState<StoreLocation | null>(null);
+	const [categories, setCategories] = useState<Category[]>([]);
+	const navigate = useNavigate();
 
 	useEffect(() => {
 		loadStoreLocation();
 	}, []);
+
+	useEffect(() => {
+		categoryService
+			.getAllCategories()
+			.then((list) => setCategories(list.filter((c) => c.isActive)))
+			.catch(() => setCategories([]));
+	}, []);
+
+	const handleCategoryClick = (categoryId: string) => {
+		navigate(`/?category=${categoryId}`, { state: { scrollToProducts: Date.now() } });
+	};
 
 	const loadStoreLocation = async () => {
 		try {
@@ -248,103 +263,54 @@ const Footer: React.FC = () => {
 							</div>
 						</Col>
 
-						<Col xs={24} sm={12} lg={4}>
-							<Title
-								level={4}
-								style={{
-									color: colors.common.white,
-									marginBottom: "24px",
-									fontSize: "18px",
-									fontWeight: "600",
-								}}
-							>
-								Sản phẩm
-							</Title>
-							<div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-								{[
-									{ title: "Laptop Gaming", href: "/products?category=gaming" },
-									{ title: "Laptop Văn phòng", href: "/products?category=office" },
-									{ title: "Ultrabook", href: "/products?category=ultrabook" },
-									{ title: "Workstation", href: "/products?category=workstation" },
-									{ title: "Laptop AI", href: "/products?category=ai" },
-									{ title: "Phụ kiện", href: "/accessories" },
-								].map((item, index) => (
-									<Link
-										key={index}
-										href={item.href}
-										className="ftr-link"
-										style={{
-											color: "rgba(255,255,255,0.8)",
-											fontSize: "14px",
-											transition: `all ${transitions.css.normal}`,
-											textDecoration: "none",
-											padding: "4px 0",
-											display: "inline-block",
-										}}
-										onMouseEnter={(e) => {
-											e.currentTarget.style.color = colors.common.white;
-											e.currentTarget.style.transform = "translateX(4px)";
-										}}
-										onMouseLeave={(e) => {
-											e.currentTarget.style.color = "rgba(255,255,255,0.8)";
-											e.currentTarget.style.transform = "translateX(0)";
-										}}
-									>
-										{item.title}
-									</Link>
-								))}
-							</div>
-						</Col>
+						{categories.length > 0 && (
+							<Col xs={24} sm={12} lg={4}>
+								<Title
+									level={4}
+									style={{
+										color: colors.common.white,
+										marginBottom: "24px",
+										fontSize: "18px",
+										fontWeight: "600",
+									}}
+								>
+									Sản phẩm
+								</Title>
+								<div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+									{categories.map((cat) => (
+										<Link
+											key={cat.id}
+											href={`/?category=${cat.id}`}
+											className="ftr-link"
+											style={{
+												color: "rgba(255,255,255,0.8)",
+												fontSize: "14px",
+												transition: `all ${transitions.css.normal}`,
+												textDecoration: "none",
+												padding: "4px 0",
+												display: "inline-block",
+											}}
+											onClick={(e) => {
+												e.preventDefault();
+												handleCategoryClick(cat.id);
+											}}
+											onMouseEnter={(e) => {
+												e.currentTarget.style.color = colors.common.white;
+												e.currentTarget.style.transform = "translateX(4px)";
+											}}
+											onMouseLeave={(e) => {
+												e.currentTarget.style.color = "rgba(255,255,255,0.8)";
+												e.currentTarget.style.transform = "translateX(0)";
+											}}
+										>
+											{cat.name}
+										</Link>
+									))}
+								</div>
+							</Col>
+						)}
 
-						<Col xs={24} sm={12} lg={4}>
-							<Title
-								level={4}
-								style={{
-									color: colors.common.white,
-									marginBottom: "24px",
-									fontSize: "18px",
-									fontWeight: "600",
-								}}
-							>
-								Hỗ trợ
-							</Title>
-							<div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-								{[
-									{ title: "Trung tâm trợ giúp", href: "/help" },
-									{ title: "Chính sách bảo hành", href: "/warranty" },
-									{ title: "Giao hàng & Lắp đặt", href: "/shipping" },
-									{ title: "Đổi trả & Hoàn tiền", href: "/return-policy" },
-									{ title: "Thanh toán", href: "/payment" },
-									{ title: "Bảo mật thông tin", href: "/privacy" },
-								].map((item, index) => (
-									<Link
-										key={index}
-										href={item.href}
-										className="ftr-link"
-										style={{
-											color: "rgba(255,255,255,0.8)",
-											fontSize: "14px",
-											transition: `all ${transitions.css.normal}`,
-											textDecoration: "none",
-											padding: "4px 0",
-											display: "inline-block",
-										}}
-										onMouseEnter={(e) => {
-											e.currentTarget.style.color = colors.common.white;
-											e.currentTarget.style.transform = "translateX(4px)";
-										}}
-										onMouseLeave={(e) => {
-											e.currentTarget.style.color = "rgba(255,255,255,0.8)";
-											e.currentTarget.style.transform = "translateX(0)";
-										}}
-									>
-										{item.title}
-									</Link>
-								))}
-							</div>
-						</Col>
-
-						<Col xs={24} sm={12} lg={8}>
+						<Col xs={24} sm={12} lg={12}>
 							<Title
 								level={4}
 								style={{
@@ -625,19 +591,6 @@ const Footer: React.FC = () => {
 							</Text>
 						</div>
 
-						<Space size="large">
-							<Link href="/terms" style={{ color: "rgba(255,255,255,0.8)", fontSize: "14px" }}>
-								Điều khoản sử dụng
-							</Link>
-							<Divider type="vertical" style={{ borderColor: "rgba(255,255,255,0.3)" }} />
-							<Link href="/privacy" style={{ color: "rgba(255,255,255,0.8)", fontSize: "14px" }}>
-								Chính sách bảo mật
-							</Link>
-							<Divider type="vertical" style={{ borderColor: "rgba(255,255,255,0.3)" }} />
-							<Link href="/cookies" style={{ color: "rgba(255,255,255,0.8)", fontSize: "14px" }}>
-								Cookie Policy
-							</Link>
-						</Space>
 					</div>
 				</div>
 			</div>

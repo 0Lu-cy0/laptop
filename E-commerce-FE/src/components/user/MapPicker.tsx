@@ -25,6 +25,10 @@ interface MapPickerProps {
 	initialLng?: number;
 	initialCenter?: [number, number];
 	height?: string | number;
+	// Whether to auto-locate via GPS (and reverse-geocode) once on mount.
+	// Callers editing existing data pass false so the user's current GPS
+	// position never auto-fills over values that are already there.
+	autoLocate?: boolean;
 }
 
 export interface AddressComponents {
@@ -68,10 +72,11 @@ function LocationMarker({ onLocationSelect }: { onLocationSelect: (lat: number, 
 
 const MapPicker: React.FC<MapPickerProps> = ({
 	onLocationSelect,
-	initialLat = 10.8231, 
+	initialLat = 10.8231,
 	initialLng = 106.6297,
 	initialCenter,
 	height = "400px",
+	autoLocate = true,
 }) => {
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -145,6 +150,7 @@ const MapPicker: React.FC<MapPickerProps> = ({
 
 	
 	useEffect(() => {
+		if (!autoLocate) return;
 		if (navigator.geolocation) {
 			navigator.geolocation.getCurrentPosition(
 				(position) => {
@@ -154,7 +160,7 @@ const MapPicker: React.FC<MapPickerProps> = ({
 				},
 			);
 		}
-	}, []);
+	}, [autoLocate]);
 
 	return (
 		<Box sx={{ position: "relative", width: "100%", height }}>

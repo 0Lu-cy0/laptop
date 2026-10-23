@@ -8,6 +8,7 @@ const router = Router();
 
 router.post("/", authMiddleware, asyncHandler(paymentController.createPaymentRecord));
 
+router.get("/confirm-from-return", authMiddleware, asyncHandler(paymentController.confirmPaymentFromReturn));
 router.get("/:orderNumber", authMiddleware, asyncHandler(paymentController.getPaymentByOrderNumber));
 
 router.get("/status/:orderNumber", authMiddleware, asyncHandler(paymentController.checkPaymentStatus));
@@ -20,14 +21,13 @@ router.get("/momo/return", asyncHandler(paymentController.momoReturn));
 
 router.post("/momo/create", authMiddleware, asyncHandler(paymentController.createMoMoPaymentUrl));
 
-router.get("/confirm-from-return", authMiddleware, asyncHandler(paymentController.confirmPaymentFromReturn));
 
 router.get("/admin/all", authMiddleware, asyncHandler(paymentController.getAllPayments));
 
+router.get("/admin/statistics", authMiddleware, asyncHandler(paymentController.getPaymentStatistics));
 router.get("/admin/:id", authMiddleware, asyncHandler(paymentController.getPaymentById));
 
 router.put("/admin/:id", authMiddleware, asyncHandler(paymentController.updatePaymentStatus));
 
-router.get("/admin/statistics", authMiddleware, asyncHandler(paymentController.getPaymentStatistics));
 
 export default router;

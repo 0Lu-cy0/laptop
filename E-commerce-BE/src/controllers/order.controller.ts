@@ -8,6 +8,7 @@ import {
 import { PaymentMethod, OrderStatus } from "../entities/Order";
 import { PaymentStatus } from "../common/PaymentStatus";
 import ApiResponse from "../dto/res/api.response";
+import { VALIDATION } from "../utils/validation/field.validation";
 
 const orderService = new OrderService();
 
@@ -35,6 +36,12 @@ export const createOrder = async (req: Request, res: Response) => {
 
 	if (!shippingAddress || !shippingWard || !shippingDistrict || !shippingCity || !shippingPhone || !customerName) {
 		return res.status(400).json(ApiResponse.error("All shipping information is required"));
+	}
+
+	try {
+		VALIDATION.isPhoneNumberValid(shippingPhone);
+	} catch {
+		return res.status(400).json(ApiResponse.error("Số điện thoại giao hàng không đúng định dạng"));
 	}
 
 	if (!Object.values(PaymentMethod).includes(paymentMethod)) {
@@ -272,6 +279,12 @@ export const createOrderFromSelectedItems = async (req: Request, res: Response) 
 
 	if (!shippingAddress || !shippingWard || !shippingDistrict || !shippingCity || !shippingPhone || !customerName) {
 		return res.status(400).json(ApiResponse.error("All shipping information is required"));
+	}
+
+	try {
+		VALIDATION.isPhoneNumberValid(shippingPhone);
+	} catch {
+		return res.status(400).json(ApiResponse.error("Số điện thoại giao hàng không đúng định dạng"));
 	}
 
 	if (!Object.values(PaymentMethod).includes(paymentMethod)) {

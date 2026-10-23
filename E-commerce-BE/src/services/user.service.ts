@@ -107,6 +107,53 @@ class UserService {
 		return (user.avatarHistory || []).map((item) => ({ url: item.url, uploadedAt: item.uploadedAt }));
 	}
 
+	async uploadAvatar(userId: string, file?: Express.Multer.File): Promise<{ url: string }> {
+		if (!file) throw new ApiException(ErrorCode.BAD_REQUEST, "Avatar file is required");
+
+		const user = await this.userRepo.findOneBy({ id: userId });
+		if (!user) throw new ApiException(ErrorCode.NOT_FOUND, "User not found");
+
+		if (user.role === "admin") throw new ApiException(ErrorCode.AdminActionNotAllowedException);
+
+		const newlyUploaded = await UploadService.uploadAvatar(file, userId);
+
+		const prevHistory = Array.isArray(user.avatarHistory) ? [...user.avatarHistory] : [];
+		const newEntry = {
+			url: newlyUploaded.url,
+			publicId: newlyUploaded.publicId,
+			uploadedAt: new Date(),
+		} as any;
+		const newHistory = [newEntry, ...prevHistory];
+
+		let toDeletePublicIds: string[] = [];
+		if (newHistory.length > 3) {
+			const overflow = newHistory.slice(3);
+			toDeletePublicIds = overflow.map((i) => i.publicId).filter(Boolean);
+		}
+
+		user.avatarHistory = newHistory.slice(0, 3);
+		user.avatar = newlyUploaded.url;
+
+		try {
+			const saved = await this.userRepo.save(user);
+
+			if (toDeletePublicIds.length > 0) {
+				UploadService.deleteMultipleImages(toDeletePublicIds).catch((err) => {
+					console.error("Failed to delete old avatar(s)", err);
+				});
+			}
+
+			return { url: saved.avatar as string };
+		} catch (err) {
+			try {
+				await UploadService.deleteImage(newlyUploaded.publicId);
+			} catch (e) {
+				console.error("Failed to cleanup uploaded avatar after DB save failure:", e);
+			}
+			throw err;
+		}
+	}
+
 	async changePassword(userId: string, currentPassword: string, newPassword: string): Promise<void> {
 		const user = await this.userRepo.findOneBy({ id: userId });
 		if (!user) throw new ApiException(ErrorCode.NOT_FOUND, "User not found");
@@ -134,10 +181,13 @@ class UserService {
 	}
 
 	async addAddress(userId: string, addressData: CreateAddressReq): Promise<AddressRes> {
-		const addressRepo = AppDataSource.getRepository(Address);
-
 		const requiredFields = ["fullName", "phoneNumber", "ward", "district", "street"];
 		const missingFields = requiredFields.filter((field) => !addressData[field as keyof CreateAddressReq]);
+
+		// city được lưu từ province || city nên tỉnh/thành phố là bắt buộc, tránh lưu city rỗng
+		if (!addressData.province && !addressData.city) {
+			missingFields.push("province");
+		}
 
 		if (missingFields.length > 0) {
 			throw new ApiException(
@@ -146,61 +196,79 @@ class UserService {
 			);
 		}
 
-		const existingAddressesCount = await addressRepo.count({ where: { userId } });
-		const isFirstAddress = existingAddressesCount === 0;
+		VALIDATION.isPhoneNumberValid(String(addressData.phoneNumber));
 
-		const shouldBeDefault = addressData.isDefault || isFirstAddress;
+		// Đếm địa chỉ đầu tiên + hạ mặc định cũ + lưu địa chỉ mới trong cùng một transaction,
+		// để request đồng thời không thể tạo ra 2 địa chỉ mặc định
+		const savedAddress = await AppDataSource.transaction(async (manager) => {
+			const addressRepo = manager.getRepository(Address);
 
-		if (shouldBeDefault) {
-			await addressRepo.update({ userId, isDefault: true }, { isDefault: false });
-		}
+			const existingAddressesCount = await addressRepo.count({ where: { userId } });
+			const isFirstAddress = existingAddressesCount === 0;
 
-		const address = addressRepo.create({
-			recipientName: addressData.fullName,
-			recipientPhone: addressData.phoneNumber,
-			streetAddress: addressData.street,
-			ward: addressData.ward,
-			district: addressData.district,
-			city: addressData.province || addressData.city || "",
-			postalCode: addressData.postalCode,
-			isDefault: shouldBeDefault,
-			type: addressData.type || "HOME",
-			notes: addressData.notes,
-			userId,
+			const shouldBeDefault = addressData.isDefault || isFirstAddress;
+
+			if (shouldBeDefault) {
+				await addressRepo.update({ userId, isDefault: true }, { isDefault: false });
+			}
+
+			const address = addressRepo.create({
+				recipientName: addressData.fullName,
+				recipientPhone: addressData.phoneNumber,
+				streetAddress: addressData.street,
+				ward: addressData.ward,
+				district: addressData.district,
+				city: addressData.province || addressData.city || "",
+				postalCode: addressData.postalCode,
+				isDefault: shouldBeDefault,
+				type: addressData.type || "HOME",
+				notes: addressData.notes,
+				userId,
+			});
+
+			return addressRepo.save(address);
 		});
 
-		const savedAddress = await addressRepo.save(address);
 		return AddressRes.fromEntity(savedAddress);
 	}
 
 	async updateAddress(userId: string, addressId: string, updateData: UpdateAddressReq) {
-		const addressRepo = AppDataSource.getRepository(Address);
+		// Tìm địa chỉ + hạ mặc định cũ + lưu thay đổi trong cùng một transaction,
+		// để request đồng thời không thể tạo ra 2 địa chỉ mặc định
+		const savedAddress = await AppDataSource.transaction(async (manager) => {
+			const addressRepo = manager.getRepository(Address);
 
-		const address = await addressRepo.findOne({
-			where: { id: addressId, userId },
+			const address = await addressRepo.findOne({
+				where: { id: addressId, userId },
+			});
+
+			if (!address) {
+				throw new ApiException(ErrorCode.NOT_FOUND, "Address not found");
+			}
+
+			if (updateData.phoneNumber !== undefined) {
+				VALIDATION.isPhoneNumberValid(String(updateData.phoneNumber));
+			}
+
+			if (updateData.isDefault) {
+				await addressRepo.update({ userId, isDefault: true }, { isDefault: false });
+			}
+
+			if (updateData.fullName !== undefined) address.recipientName = updateData.fullName;
+			if (updateData.phoneNumber !== undefined) address.recipientPhone = updateData.phoneNumber;
+			if (updateData.street !== undefined) address.streetAddress = updateData.street;
+			if (updateData.ward !== undefined) address.ward = updateData.ward;
+			if (updateData.district !== undefined) address.district = updateData.district;
+			if (updateData.province !== undefined) address.city = updateData.province;
+			if (updateData.city !== undefined) address.city = updateData.city;
+			if (updateData.postalCode !== undefined) address.postalCode = updateData.postalCode;
+			if (updateData.isDefault !== undefined) address.isDefault = updateData.isDefault;
+			if (updateData.type !== undefined) address.type = updateData.type;
+			if (updateData.notes !== undefined) address.notes = updateData.notes;
+
+			return addressRepo.save(address);
 		});
 
-		if (!address) {
-			throw new ApiException(ErrorCode.NOT_FOUND, "Address not found");
-		}
-
-		if (updateData.isDefault) {
-			await addressRepo.update({ userId, isDefault: true }, { isDefault: false });
-		}
-
-		if (updateData.fullName !== undefined) address.recipientName = updateData.fullName;
-		if (updateData.phoneNumber !== undefined) address.recipientPhone = updateData.phoneNumber;
-		if (updateData.street !== undefined) address.streetAddress = updateData.street;
-		if (updateData.ward !== undefined) address.ward = updateData.ward;
-		if (updateData.district !== undefined) address.district = updateData.district;
-		if (updateData.province !== undefined) address.city = updateData.province;
-		if (updateData.city !== undefined) address.city = updateData.city;
-		if (updateData.postalCode !== undefined) address.postalCode = updateData.postalCode;
-		if (updateData.isDefault !== undefined) address.isDefault = updateData.isDefault;
-		if (updateData.type !== undefined) address.type = updateData.type;
-		if (updateData.notes !== undefined) address.notes = updateData.notes;
-
-		const savedAddress = await addressRepo.save(address);
 		return AddressRes.fromEntity(savedAddress);
 	}
 

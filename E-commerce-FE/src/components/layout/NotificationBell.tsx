@@ -111,8 +111,11 @@ const NotificationBell: React.FC = () => {
 			setUnreadCount((prev) => Math.max(0, prev - 1));
 			notificationService.markAsRead(item.id).catch(() => {});
 		}
-		if (item.actionUrl) {
-			navigate(item.actionUrl);
+		const actionUrl = item.actionUrl?.trim();
+		if (actionUrl && actionUrl.startsWith("/")) {
+			navigate(actionUrl);
+		} else {
+			navigate("/orders");
 		}
 	};
 

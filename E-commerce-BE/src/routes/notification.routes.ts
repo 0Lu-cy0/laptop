@@ -16,9 +16,9 @@ router.put("/:notificationId/read", notificationController.markNotificationAsRea
 
 router.put("/mark-all-read", notificationController.markAllNotificationsAsRead);
 
+router.delete("/delete-all-read", notificationController.deleteAllReadNotifications);
 router.delete("/:notificationId", notificationController.deleteNotification);
 
-router.delete("/delete-all-read", notificationController.deleteAllReadNotifications);
 
 router.get("/stats", notificationController.getMyNotificationStats);
 

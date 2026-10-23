@@ -125,8 +125,11 @@ const AddressPage: React.FC = () => {
 	const handleMapLocationSelect = async (lat: number, lng: number, addressComponents?: AddressComponents) => {
 		setSelectedCoordinates({ lat, lng });
 
-		
-		if (addressComponents) {
+		// While editing an existing address, map data must never overwrite
+		// the fields already filled in (the picker used to auto-fill them
+		// from the current GPS position as soon as the dialog opened). Only
+		// coordinates + the shipping preview are refreshed in that case.
+		if (!editingAddress && addressComponents) {
 			if (addressComponents.province) {
 				setValue("province", addressComponents.province);
 			}
@@ -759,6 +762,7 @@ const AddressPage: React.FC = () => {
 
 									<Box sx={{ mb: 3 }}>
 										<MapPicker
+											autoLocate={!editingAddress}
 											onLocationSelect={handleMapLocationSelect}
 											height="350px"
 											initialCenter={

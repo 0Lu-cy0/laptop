@@ -20,8 +20,10 @@ interface ShippingCalculation {
 
 class ShippingService {
 	private openRouteServiceUrl = "https://api.openrouteservice.org/v2/directions/driving-car";
-	private openRouteServiceKey =
-		process.env.OPENROUTE_API_KEY || "5b3ce3597851110001cf6248f6ac2b5ef09442ce9acfa0a98cc37eb8";
+	// Chỉ đọc khóa từ biến môi trường — không hardcode khóa trong mã nguồn.
+	// Hiện không đường code nào dùng khóa này (calculateRoute tự tính Haversine),
+	// nên thiếu khóa không ảnh hưởng hoạt động của service.
+	private openRouteServiceKey = process.env.OPENROUTE_API_KEY;
 	private storeLocation = {
 		lat: parseFloat(process.env.STORE_LAT || "10.762622"),
 		lng: parseFloat(process.env.STORE_LNG || "106.660172"),

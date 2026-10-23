@@ -109,7 +109,16 @@ const StepUpPage: React.FC = () => {
 		};
 	}, []);
 
-	const returnTo = (location.state as { from?: string } | null)?.from || "/";
+	const resolveReturnTo = (): string => {
+		let saved: string | null = null;
+		try {
+			saved = sessionStorage.getItem("nckh_return_to");
+			if (saved) sessionStorage.removeItem("nckh_return_to");
+		} catch {
+			// sessionStorage không khả dụng — bỏ qua đích đã lưu
+		}
+		return (location.state as { from?: string } | null)?.from || saved || "/";
+	};
 
 	const handleTerminated = async () => {
 		setTerminated(true);
@@ -140,7 +149,7 @@ const StepUpPage: React.FC = () => {
 				{ currentPassword: password },
 				{ _retry: true } as any,
 			);
-			navigate(returnTo, { replace: true });
+			navigate(resolveReturnTo(), { replace: true });
 		} catch (err: any) {
 			const code = err.response?.data?.code;
 			const newAttempts = attempts + 1;

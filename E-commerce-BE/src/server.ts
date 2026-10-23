@@ -3,6 +3,7 @@ import http from 'http';
 import app from './app';
 import dotenv from 'dotenv';
 import AppDataSource from './config/database';
+import { startOrderExpirySweep } from './services/orderExpiry.service';
 
 dotenv.config();
 
@@ -13,6 +14,11 @@ AppDataSource.initialize()
         const server = http.createServer(app);
         server.listen(PORT, () => {
             console.log(`Server is running at http://localhost:${PORT}`);
+            try {
+                startOrderExpirySweep();
+            } catch (error) {
+                console.error('Failed to start order expiry sweep:', error);
+            }
         });
     })
     .catch((error) => {

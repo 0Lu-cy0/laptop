@@ -463,6 +463,7 @@ const AdminDashboard: React.FC = () => {
 												</Avatar>
 											</ListItemAvatar>
 											<ListItemText
+												secondaryTypographyProps={{ component: "div" }}
 												primary={
 													<Box
 														sx={{

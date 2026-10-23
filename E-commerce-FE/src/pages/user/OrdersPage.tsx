@@ -40,6 +40,8 @@ import {
 import Layout from "../../components/layout/Layout";
 import { useOrders } from "../../hooks/useOrders";
 import { orderService } from "../../services/orderService";
+import { paymentService } from "../../services/paymentService";
+import { getApiErrorMessage, logApiError } from "../../utils/apiError";
 import toast from "react-hot-toast";
 import { tokens } from "../../theme/tokens";
 
@@ -53,6 +55,7 @@ const OrdersPage: React.FC = () => {
 	});
 	const [cancelReason, setCancelReason] = useState("");
 	const [cancelling, setCancelling] = useState(false);
+	const [payingOrderId, setPayingOrderId] = useState<string | null>(null);
 
 	const toggleOrderExpand = (orderId: string) => {
 		setExpandedOrders((prev) => {
@@ -146,6 +149,29 @@ const OrdersPage: React.FC = () => {
 
 	const canCancelOrder = (status: string) => {
 		return status === "PENDING" || status === "CONFIRMED";
+	};
+
+	const canPayAgain = (order: any) => {
+		// Khớp điều kiện phía BE (order.service.ts — createMoMoPaymentForOrder):
+		// chỉ đơn PENDING và thanh toán bằng MoMo mới tạo lại được liên kết MoMo.
+		return order.status === "PENDING" && order.paymentMethod === "MOMO";
+	};
+
+	const handlePayAgain = async (order: any) => {
+		try {
+			setPayingOrderId(order.id);
+			const result = await paymentService.createMoMoPaymentUrl(order.orderNumber);
+			if (result.paymentUrl) {
+				window.location.href = result.paymentUrl;
+				return;
+			}
+			toast.error("Không nhận được liên kết thanh toán từ máy chủ");
+		} catch (error: any) {
+			logApiError("OrdersPage pay again:", error);
+			toast.error(getApiErrorMessage(error, "Không thể tạo lại liên kết thanh toán"));
+		} finally {
+			setPayingOrderId(null);
+		}
 	};
 
 	const handleOpenCancelDialog = (orderId: string) => {
@@ -1108,6 +1134,18 @@ const OrdersPage: React.FC = () => {
 														justifyContent: "flex-end",
 													}}
 												>
+													{canPayAgain(order) && (
+														<Button
+															variant="contained"
+															color="primary"
+															startIcon={<PaymentIcon />}
+															onClick={() => handlePayAgain(order)}
+															disabled={payingOrderId === order.id}
+															sx={{ minWidth: 150, mr: 1 }}
+														>
+															{payingOrderId === order.id ? "Đang tạo liên kết..." : "Thanh toán lại"}
+														</Button>
+													)}
 													<Button
 														variant="outlined"
 														color="error"

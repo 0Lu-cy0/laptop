@@ -48,6 +48,11 @@ export class ProductService {
 		page: number = 1,
 		limit: number = 12,
 	) {
+		// Defensive clamping: pagination is 1-based and limit must stay in a
+		// sane range, so skip can never go negative (page=0 used to throw a 500).
+		const safePage = Number.isFinite(page) ? Math.max(1, Math.floor(page)) : 1;
+		const safeLimit = Number.isFinite(limit) ? Math.min(100, Math.max(1, Math.floor(limit))) : 12;
+
 		const queryBuilder = this.productRepository
 			.createQueryBuilder("product")
 			.leftJoinAndSelect("product.category", "category")
@@ -59,18 +64,18 @@ export class ProductService {
 
 		queryBuilder.orderBy(`product.${sort.field}`, sort.order);
 
-		const skip = (page - 1) * limit;
-		queryBuilder.skip(skip).take(limit);
+		const skip = (safePage - 1) * safeLimit;
+		queryBuilder.skip(skip).take(safeLimit);
 
 		const [products, total] = await queryBuilder.getManyAndCount();
 
 		return {
 			products: products.map(this.formatProduct),
 			pagination: {
-				page,
-				limit,
+				page: safePage,
+				limit: safeLimit,
 				total,
-				totalPages: Math.ceil(total / limit),
+				totalPages: Math.ceil(total / safeLimit),
 			},
 		};
 	}

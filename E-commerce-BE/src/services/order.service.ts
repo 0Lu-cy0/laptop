@@ -1,4 +1,4 @@
-import { Repository, In } from "typeorm";
+import { Repository, In, EntityManager } from "typeorm";
 import AppDataSource from "../config/database";
 import { Order, OrderStatus, PaymentMethod } from "../entities/Order";
 import { OrderItem } from "../entities/OrderItem";
@@ -156,41 +156,49 @@ export class OrderService {
 			couponId: appliedCoupon?.id || null,
 		});
 
-		const savedOrder = await this.orderRepository.save(order);
+		const savedOrder = await AppDataSource.transaction(async (manager) => {
+			const txOrderRepository = manager.getRepository(Order);
+			const txOrderItemRepository = manager.getRepository(OrderItem);
+			const txCartItemRepository = manager.getRepository(CartItem);
+			const txCartRepository = manager.getRepository(Cart);
 
-		for (const cartItem of cart.items) {
-			const orderItem = this.orderItemRepository.create({
-				orderId: savedOrder.id,
-				productId: cartItem.productId,
-				quantity: cartItem.quantity,
-				price: cartItem.price,
-				totalPrice: cartItem.totalPrice,
-				productName: cartItem.product.name,
-				productSku: cartItem.product.sku,
-				productImage: cartItem.product.thumbnailImage,
-				productSpecs: this.getProductSpecs(cartItem.product),
-			});
+			const createdOrder = await txOrderRepository.save(order);
 
-			await this.orderItemRepository.save(orderItem);
+			for (const cartItem of cart.items) {
+				const orderItem = txOrderItemRepository.create({
+					orderId: createdOrder.id,
+					productId: cartItem.productId,
+					quantity: cartItem.quantity,
+					price: cartItem.price,
+					totalPrice: cartItem.totalPrice,
+					productName: cartItem.product.name,
+					productSku: cartItem.product.sku,
+					productImage: cartItem.product.thumbnailImage,
+					productSpecs: this.getProductSpecs(cartItem.product),
+				});
 
-			await this.productRepository.update(
-				{ id: cartItem.productId },
+				await txOrderItemRepository.save(orderItem);
+
+				await this.decrementProductStock(
+					manager,
+					cartItem.productId,
+					cartItem.quantity,
+					`Not enough stock for ${cartItem.product.name}`,
+				);
+			}
+
+			await txCartItemRepository.delete({ cartId: cart.id });
+
+			await txCartRepository.update(
+				{ id: cart.id },
 				{
-					stock: () => `stock - ${cartItem.quantity}`,
-					sold: () => `sold + ${cartItem.quantity}`,
+					totalAmount: 0,
+					totalItems: 0,
 				},
 			);
-		}
 
-		await this.cartItemRepository.delete({ cartId: cart.id });
-
-		await this.cartRepository.update(
-			{ id: cart.id },
-			{
-				totalAmount: 0,
-				totalItems: 0,
-			},
-		);
+			return createdOrder;
+		});
 
 		try {
 			await notificationService.createOrderNotification(
@@ -323,29 +331,37 @@ export class OrderService {
 			couponId: appliedCoupon?.id || null,
 		});
 
-		const savedOrder = await this.orderRepository.save(order);
+		const savedOrder = await AppDataSource.transaction(async (manager) => {
+			const txOrderRepository = manager.getRepository(Order);
+			const txOrderItemRepository = manager.getRepository(OrderItem);
 
-		const orderItem = this.orderItemRepository.create({
-			orderId: savedOrder.id,
-			productId: product.id,
-			quantity,
-			price: product.price,
-			totalPrice: product.price * quantity,
-			productName: product.name,
-			productSku: product.sku,
-			productImage: product.thumbnailImage,
-			productSpecs: this.getProductSpecs(product),
+			const createdOrder = await txOrderRepository.save(order);
+
+			const orderItem = txOrderItemRepository.create({
+				orderId: createdOrder.id,
+				productId: product.id,
+				quantity,
+				price: product.price,
+				totalPrice: product.price * quantity,
+				productName: product.name,
+				productSku: product.sku,
+				productImage: product.thumbnailImage,
+				productSpecs: this.getProductSpecs(product),
+			});
+
+			await txOrderItemRepository.save(orderItem);
+
+			await this.decrementProductStock(manager, productId, quantity, `Chỉ còn ${product.stock} sản phẩm`);
+
+			if (paymentMethod === PaymentMethod.COD) {
+				createdOrder.status = OrderStatus.CONFIRMED;
+				createdOrder.paymentStatus = CommonPaymentStatus.PENDING;
+				createdOrder.confirmedAt = new Date();
+				await txOrderRepository.save(createdOrder);
+			}
+
+			return createdOrder;
 		});
-
-		await this.orderItemRepository.save(orderItem);
-
-		await this.productRepository.update(
-			{ id: productId },
-			{
-				stock: () => `stock - ${quantity}`,
-				sold: () => `sold + ${quantity}`,
-			},
-		);
 
 		try {
 			await notificationService.createOrderNotification(
@@ -385,11 +401,6 @@ export class OrderService {
 		}
 
 		if (paymentMethod === PaymentMethod.COD) {
-			savedOrder.status = OrderStatus.CONFIRMED;
-			savedOrder.paymentStatus = CommonPaymentStatus.PENDING;
-			savedOrder.confirmedAt = new Date();
-			await this.orderRepository.save(savedOrder);
-
 			return OrderRes.formatBuyNowResponse(savedOrder, product);
 		} else if (paymentMethod === PaymentMethod.MOMO) {
 			try {
@@ -513,35 +524,49 @@ export class OrderService {
 			couponId: appliedCoupon?.id || null,
 		});
 
-		const savedOrder = await this.orderRepository.save(order);
+		const savedOrder = await AppDataSource.transaction(async (manager) => {
+			const txOrderRepository = manager.getRepository(Order);
+			const txOrderItemRepository = manager.getRepository(OrderItem);
+			const txCartItemRepository = manager.getRepository(CartItem);
 
-		for (const cartItem of selectedItems) {
-			const orderItem = this.orderItemRepository.create({
-				orderId: savedOrder.id,
-				productId: cartItem.productId,
-				quantity: cartItem.quantity,
-				price: cartItem.price,
-				totalPrice: cartItem.totalPrice,
-				productName: cartItem.product.name,
-				productSku: cartItem.product.sku,
-				productImage: cartItem.product.thumbnailImage,
-				productSpecs: this.getProductSpecs(cartItem.product),
-			});
+			const createdOrder = await txOrderRepository.save(order);
 
-			await this.orderItemRepository.save(orderItem);
+			for (const cartItem of selectedItems) {
+				const orderItem = txOrderItemRepository.create({
+					orderId: createdOrder.id,
+					productId: cartItem.productId,
+					quantity: cartItem.quantity,
+					price: cartItem.price,
+					totalPrice: cartItem.totalPrice,
+					productName: cartItem.product.name,
+					productSku: cartItem.product.sku,
+					productImage: cartItem.product.thumbnailImage,
+					productSpecs: this.getProductSpecs(cartItem.product),
+				});
 
-			await this.productRepository.update(
-				{ id: cartItem.productId },
-				{
-					stock: () => `stock - ${cartItem.quantity}`,
-					sold: () => `sold + ${cartItem.quantity}`,
-				},
-			);
+				await txOrderItemRepository.save(orderItem);
 
-			await this.cartItemRepository.remove(cartItem);
-		}
+				await this.decrementProductStock(
+					manager,
+					cartItem.productId,
+					cartItem.quantity,
+					`Not enough stock for ${cartItem.product.name}`,
+				);
 
-		await this.updateCartTotals(cart.id);
+				await txCartItemRepository.remove(cartItem);
+			}
+
+			await this.updateCartTotals(cart.id, manager);
+
+			if (orderData.paymentMethod === PaymentMethod.COD) {
+				createdOrder.status = OrderStatus.CONFIRMED;
+				createdOrder.paymentStatus = CommonPaymentStatus.PENDING;
+				createdOrder.confirmedAt = new Date();
+				await txOrderRepository.save(createdOrder);
+			}
+
+			return createdOrder;
+		});
 
 		try {
 			await notificationService.createOrderNotification(
@@ -583,11 +608,6 @@ export class OrderService {
 		}
 
 		if (orderData.paymentMethod === PaymentMethod.COD) {
-			savedOrder.status = OrderStatus.CONFIRMED;
-			savedOrder.paymentStatus = CommonPaymentStatus.PENDING;
-			savedOrder.confirmedAt = new Date();
-			await this.orderRepository.save(savedOrder);
-
 			return {
 				order: await this.getOrderById(savedOrder.id),
 				paymentUrl: null,
@@ -626,8 +646,36 @@ export class OrderService {
 		return 0;
 	}
 
-	private async updateCartTotals(cartId: string) {
-		const cart = await this.cartRepository.findOne({
+	/**
+	 * Trừ kho NGUYÊN TỬ trong transaction tạo đơn: UPDATE có điều kiện
+	 * stock >= quantity ngay ở tầng DB, kiểm tra số dòng bị ảnh hưởng.
+	 * Không đủ hàng -> throw INSUFFICIENT_STOCK, transaction rollback toàn bộ
+	 * (không còn trạng thái dở dang, không thể trừ âm kho khi tranh chấp).
+	 */
+	private async decrementProductStock(
+		manager: EntityManager,
+		productId: string,
+		quantity: number,
+		insufficientStockMessage: string,
+	): Promise<void> {
+		const result = await manager
+			.createQueryBuilder()
+			.update(Product)
+			.set({
+				stock: () => `stock - ${quantity}`,
+				sold: () => `sold + ${quantity}`,
+			})
+			.where("id = :id AND stock >= :quantity", { id: productId, quantity })
+			.execute();
+
+		if (!result.affected) {
+			throw new ApiException(ErrorCode.INSUFFICIENT_STOCK, insufficientStockMessage);
+		}
+	}
+
+	private async updateCartTotals(cartId: string, manager?: EntityManager) {
+		const cartRepository = manager ? manager.getRepository(Cart) : this.cartRepository;
+		const cart = await cartRepository.findOne({
 			where: { id: cartId },
 			relations: ["items"],
 		});
@@ -640,7 +688,7 @@ export class OrderService {
 				return this.roundToTwo(currentSum + itemTotal);
 			}, 0);
 
-			await this.cartRepository.save(cart);
+			await cartRepository.save(cart);
 		}
 	}
 
@@ -739,11 +787,14 @@ export class OrderService {
 				break;
 			case OrderStatus.CANCELLED:
 				updateData.cancelledAt = now;
-				await this.restoreOrderStock(orderId);
 				break;
 		}
 
-		await this.orderRepository.update({ id: orderId }, updateData);
+		if (status === OrderStatus.CANCELLED) {
+			await this.transitionOrderToCancelled(orderId, { cancelledAt: now });
+		} else {
+			await this.orderRepository.update({ id: orderId }, updateData);
+		}
 
 		const statusNotificationTypes: Partial<Record<OrderStatus, NotificationType>> = {
 			[OrderStatus.CONFIRMED]: NotificationType.ORDER_CONFIRMED,
@@ -799,17 +850,20 @@ export class OrderService {
 			);
 		}
 
+		const cancelUpdates: Partial<Order> = {
+			cancelledAt: new Date(),
+			cancelReason: reason || "Cancelled by customer",
+		};
+
 		if (order.paymentStatus === CommonPaymentStatus.COMPLETED && order.paymentMethod === PaymentMethod.MOMO) {
-			order.paymentStatus = CommonPaymentStatus.REFUNDED;
+			cancelUpdates.paymentStatus = CommonPaymentStatus.REFUNDED;
 		}
 
-		order.status = OrderStatus.CANCELLED;
-		order.cancelledAt = new Date();
-		order.cancelReason = reason || "Cancelled by customer";
+		const transitioned = await this.transitionOrderToCancelled(orderId, cancelUpdates);
 
-		await this.orderRepository.save(order);
-
-		await this.restoreOrderStock(orderId);
+		if (!transitioned) {
+			throw new ApiException(ErrorCode.ORDER_CANNOT_CANCEL, "Order has already been cancelled");
+		}
 
 		try {
 			await notificationService.createOrderNotification(
@@ -855,6 +909,21 @@ export class OrderService {
 			);
 		}
 
+		const newShippingFee = await this.calculateShippingFeeWithLocation(
+			this.toNumber(order.subtotalAmount),
+			undefined,
+			undefined,
+			addressData.shippingAddress,
+			addressData.shippingDistrict,
+			addressData.shippingCity,
+		);
+		const newTotalAmount = this.roundToTwo(
+			this.toNumber(order.subtotalAmount) +
+				newShippingFee +
+				this.toNumber(order.taxAmount) -
+				this.toNumber(order.discountAmount),
+		);
+
 		await this.orderRepository.update(
 			{ id: orderId },
 			{
@@ -865,6 +934,8 @@ export class OrderService {
 				shippingPhone: addressData.shippingPhone,
 				customerName: addressData.customerName,
 				customerEmail: addressData.customerEmail,
+				shippingFee: newShippingFee,
+				totalAmount: newTotalAmount,
 			},
 		);
 
@@ -895,18 +966,21 @@ export class OrderService {
 			throw new ApiException(ErrorCode.BAD_REQUEST, "Order is already cancelled");
 		}
 
+		const cancelUpdates: Partial<Order> = {
+			cancelledAt: new Date(),
+			cancelReason: reason,
+			adminNotes: `Cancelled by admin: ${reason}`,
+		};
+
 		if (order.paymentStatus === CommonPaymentStatus.COMPLETED && order.paymentMethod === PaymentMethod.MOMO) {
-			order.paymentStatus = CommonPaymentStatus.REFUNDED;
+			cancelUpdates.paymentStatus = CommonPaymentStatus.REFUNDED;
 		}
 
-		order.status = OrderStatus.CANCELLED;
-		order.cancelledAt = new Date();
-		order.cancelReason = reason;
-		order.adminNotes = `Cancelled by admin: ${reason}`;
+		const transitioned = await this.transitionOrderToCancelled(orderId, cancelUpdates);
 
-		await this.orderRepository.save(order);
-
-		await this.restoreOrderStock(orderId);
+		if (!transitioned) {
+			throw new ApiException(ErrorCode.BAD_REQUEST, "Order is already cancelled");
+		}
 
 		try {
 			await notificationService.createOrderNotification(
@@ -951,6 +1025,17 @@ export class OrderService {
 				throw new ApiException(ErrorCode.ORDER_NOT_FOUND, "Order not found");
 			}
 
+			if ((resultCode === 0 || resultCode === "0") && order.status === OrderStatus.CANCELLED) {
+				console.warn(
+					`[MoMo IPN] Bỏ qua callback thành công cho đơn ${order.orderNumber} vì đơn đã CANCELLED (transId: ${transId})`,
+				);
+				return {
+					success: false,
+					message: "Order already cancelled; success callback ignored",
+					order: this.formatOrder(order),
+				};
+			}
+
 			if (resultCode === 0 || resultCode === "0") {
 				order.paymentStatus = CommonPaymentStatus.COMPLETED;
 				order.paymentTransactionId = transId;
@@ -973,28 +1058,39 @@ export class OrderService {
 					order: this.formatOrder(savedOrder),
 				};
 			} else {
-				order.paymentStatus = CommonPaymentStatus.FAILED;
-				order.status = OrderStatus.CANCELLED;
-				order.cancelledAt = new Date();
-				order.cancelReason = `Payment failed: ${message} (resultCode: ${resultCode})`;
+				const transitioned = await this.transitionOrderToCancelled(order.id, {
+					paymentStatus: CommonPaymentStatus.FAILED,
+					cancelledAt: new Date(),
+					cancelReason: `Payment failed: ${message} (resultCode: ${resultCode})`,
+				});
+
+				if (!transitioned) {
+					console.warn(
+						`[MoMo IPN] Callback thất bại trùng cho đơn ${order.orderNumber}; bỏ qua hoàn kho (đã hoàn ở lần huỷ trước)`,
+					);
+					const currentOrder = await this.orderRepository.findOne({ where: { id: order.id } });
+					return {
+						success: false,
+						message: "Payment failed",
+						order: this.formatOrder(currentOrder || order),
+					};
+				}
 
 				if (order.couponId) {
 					try {
 						await this.couponService.releaseReservedCoupon(order.couponId);
-						order.couponId = null;
+						await this.orderRepository.update({ id: order.id }, { couponId: null });
 					} catch (error) {
 						console.error("Coupon release error:", error);
 					}
 				}
 
-				const savedOrder = await this.orderRepository.save(order);
-
-				await this.restoreOrderStock(order.id);
+				const updatedOrder = await this.orderRepository.findOne({ where: { id: order.id } });
 
 				return {
 					success: false,
 					message: "Payment failed",
-					order: this.formatOrder(savedOrder),
+					order: this.formatOrder(updatedOrder || order),
 				};
 			}
 		} catch (error) {
@@ -1092,21 +1188,67 @@ export class OrderService {
 				return shippingCalc.shippingFee;
 			}
 
-			if (amount >= 20000000) return 0;
-			return 50000;
+			return this.fallbackShippingFee(amount);
 		} catch (error) {
 			console.error("Shipping calculation error:", error);
-			return amount >= 20000000 ? 0 : 50000;
+			return this.fallbackShippingFee(amount);
 		}
 	}
 
+	/**
+	 * Phí ship dự phòng khi không tính được theo vị trí — dùng CHUNG chính
+	 * sách với nhánh chính trong shipping.service: miễn phí khi subtotal
+	 * >= ngưỡng freeship (mặc định 500.000₫, env FREE_SHIPPING_THRESHOLD),
+	 * ngược lại tính bậc phí cao nhất của bảng phí chuẩn (80.000₫).
+	 */
+	private fallbackShippingFee(amount: number): number {
+		const freeShippingThreshold = parseFloat(process.env.FREE_SHIPPING_THRESHOLD || "500000");
+		if (amount >= freeShippingThreshold) return 0;
+		return 80000;
+	}
+
 	private calculateShippingFee(amount: number): number {
-		if (amount >= 20000000) return 0;
-		return 50000;
+		return this.fallbackShippingFee(amount);
 	}
 
 	private calculateTax(amount: number): number {
 		return 0;
+	}
+
+	/**
+	 * Cơ chế THỐNG NHẤT chuyển đơn sang CANCELLED + hoàn kho (dùng cho mọi
+	 * đường huỷ: user huỷ, admin huỷ, admin đổi trạng thái, MoMo IPN fail,
+	 * MoMo return fail, sweep hết hạn). Hoàn kho chỉ xảy ra ĐÚNG MỘT LẦN cho
+	 * mỗi đơn: khi đơn CHUYỂN vào CANCELLED từ trạng thái chưa-CANCELLED.
+	 * Điều kiện nằm ngay trong câu UPDATE (status <> CANCELLED) ở tầng DB
+	 * nên kể cả hai kênh chạy song song cũng không thể hoàn kho hai lần.
+	 * Trả về true nếu lần gọi này thực sự chuyển trạng thái (và đã hoàn kho).
+	 */
+	private async transitionOrderToCancelled(orderId: string, updates: Partial<Order>): Promise<boolean> {
+		const result = await this.orderRepository
+			.createQueryBuilder()
+			.update(Order)
+			.set({ ...updates, status: OrderStatus.CANCELLED })
+			.where("id = :id AND status != :cancelledStatus", {
+				id: orderId,
+				cancelledStatus: OrderStatus.CANCELLED,
+			})
+			.execute();
+
+		if (!result.affected) {
+			return false;
+		}
+
+		await this.restoreOrderStock(orderId);
+		return true;
+	}
+
+	/**
+	 * Bản public của cơ chế huỷ thống nhất, dành cho các service khác
+	 * (hiện tại: orderExpiry.service dùng để tự huỷ đơn MoMo treo).
+	 */
+	async cancelOrderWithStockRestore(orderId: string, updates: Partial<Order>): Promise<boolean> {
+		return this.transitionOrderToCancelled(orderId, updates);
 	}
 
 	private async restoreOrderStock(orderId: string) {
@@ -1119,7 +1261,7 @@ export class OrderService {
 				{ id: item.productId },
 				{
 					stock: () => `stock + ${item.quantity}`,
-					sold: () => `sold - ${item.quantity}`,
+					sold: () => `GREATEST(sold - ${item.quantity}, 0)`,
 				},
 			);
 		}
@@ -1231,6 +1373,18 @@ export class OrderService {
 		}
 
 		if (resultCode === "0" || parseInt(resultCode) === 0) {
+			if (order.status === OrderStatus.CANCELLED) {
+				console.warn(
+					`[MoMo return] Bỏ qua xác nhận thành công cho đơn ${order.orderNumber} vì đơn đã CANCELLED`,
+				);
+				return {
+					orderNumber: order.orderNumber,
+					status: order.status,
+					paymentStatus: order.paymentStatus,
+					message: "Order already cancelled; payment confirmation ignored",
+				};
+			}
+
 			const updateData: Partial<Order> = {
 				paymentStatus: CommonPaymentStatus.COMPLETED,
 				paymentTransactionId: order.paymentTransactionId || `MOMO_RETURN_${Date.now()}`,
@@ -1266,25 +1420,28 @@ export class OrderService {
 				message: "Payment completed successfully. Order is pending confirmation.",
 			};
 		} else {
-			const updateData: Partial<Order> = {
-				status: OrderStatus.CANCELLED,
+			const transitioned = await this.transitionOrderToCancelled(order.id, {
 				paymentStatus: CommonPaymentStatus.FAILED,
 				cancelledAt: new Date(),
 				cancelReason: `Payment failed from return URL: resultCode ${resultCode}`,
-			};
+			});
 
-			if (order.couponId) {
-				try {
-					await this.couponService.releaseReservedCoupon(order.couponId);
-					updateData.couponId = null;
-				} catch (error) {
-					console.error("Coupon release error:", error);
+			if (transitioned) {
+				if (order.couponId) {
+					try {
+						await this.couponService.releaseReservedCoupon(order.couponId);
+						await this.orderRepository.update({ id: order.id }, { couponId: null });
+					} catch (error) {
+						console.error("Coupon release error:", error);
+					}
 				}
+			} else {
+				console.warn(
+					`[MoMo return] Xác nhận thất bại trùng cho đơn ${order.orderNumber}; bỏ qua hoàn kho (đã hoàn ở lần huỷ trước)`,
+				);
 			}
 
-			Object.assign(order, updateData);
-			const savedOrder = await this.orderRepository.save(order);
-			await this.restoreOrderStock(order.id);
+			const savedOrder = (await this.orderRepository.findOne({ where: { id: order.id } })) || order;
 
 
 			try {

@@ -68,7 +68,7 @@ class AuthController {
 
 	refresh = async (req: Request, res: Response) => {
 		let oldRefreshToken = req.cookies?.refreshToken as string | undefined;
-		if (!oldRefreshToken && (req.body as any).token) {
+		if (!oldRefreshToken && (req.body as any)?.token) {
 			oldRefreshToken = (req.body as any).token;
 		}
 		if (!oldRefreshToken) {

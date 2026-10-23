@@ -25,6 +25,19 @@ const processQueue = (error: any, token: string | null = null) => {
 	failedQueue = [];
 };
 
+const RETURN_TO_KEY = "nckh_return_to";
+
+const rememberReturnTo = () => {
+	try {
+		sessionStorage.setItem(
+			RETURN_TO_KEY,
+			window.location.pathname + window.location.search,
+		);
+	} catch {
+		// sessionStorage không khả dụng (private mode...) — bỏ qua, điều hướng vẫn diễn ra
+	}
+};
+
 
 api.interceptors.response.use(
 	(response) => response,
@@ -40,6 +53,7 @@ api.interceptors.response.use(
 				(error.response?.data as any)?.code === "STEPUP_REQUIRED" &&
 				window.location.pathname !== "/stepup"
 			) {
+				rememberReturnTo();
 				window.location.href = "/stepup";
 				return Promise.reject(error);
 			}
@@ -92,6 +106,7 @@ api.interceptors.response.use(
 					!window.location.pathname.includes("/register")
 				) {
 					console.error("Failed to refresh token, redirecting to login...");
+					rememberReturnTo();
 					window.location.href = "/login";
 				}
 				return Promise.reject(refreshError);

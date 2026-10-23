@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
 	Container,
 	Grid,
@@ -30,6 +30,9 @@ import {
 import { useParams, useNavigate } from "react-router-dom";
 import Layout from "../../components/layout/Layout";
 import { useLaptop } from "../../hooks/useLaptops";
+import { laptopService } from "../../services/laptopService";
+import { getApiErrorMessage, logApiError } from "../../utils/apiError";
+import { Product } from "../../types";
 import { useCart } from "../../contexts/CartContext";
 import { useWishlist } from "../../contexts/WishlistContext";
 import { Swiper, SwiperSlide } from "swiper/react";
@@ -98,13 +101,19 @@ const TabPanel: React.FC<TabPanelProps> = ({ children, value, index, ...other })
 
 const ProductDetailPage: React.FC = () => {
 	const { id } = useParams<{ id: string }>();
-	const { laptop, loading, error } = useLaptop(id);
+	const { laptop: fetchedLaptop, loading, error } = useLaptop(id);
+	const [refreshedLaptop, setRefreshedLaptop] = useState<Product | null>(null);
+	// The product actually rendered: a manual refresh (window focus, or a
+	// failed add-to-cart attempt) overrides the hook's initial snapshot so
+	// the displayed stock cannot stay stale indefinitely.
+	const laptop = refreshedLaptop ?? fetchedLaptop;
 	const { addToCart, addToCartAndSelect } = useCart();
 	const { isWished, toggle: toggleWishlist } = useWishlist();
 	const { user } = useAuth();
 	const navigate = useNavigate();
 	const prefersReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
 	const [quantity, setQuantity] = useState(1);
+	const [cartBusy, setCartBusy] = useState(false);
 	const [wishOptimistic, setWishOptimistic] = useState<boolean | null>(null);
 	const [wishBusy, setWishBusy] = useState(false);
 	const [tabValue, setTabValue] = useState(0);
@@ -122,6 +131,38 @@ const ProductDetailPage: React.FC = () => {
 	useEffect(() => {
 		window.scrollTo({ top: 0, behavior: prefersReducedMotion ? "auto" : "smooth" });
 	}, [id, prefersReducedMotion]);
+
+	const refreshLaptop = useCallback(async () => {
+		if (!id) return;
+		try {
+			const fresh = await laptopService.getLaptopById(id);
+			setRefreshedLaptop(fresh);
+		} catch (refreshError) {
+			console.error("Error refreshing laptop:", refreshError);
+		}
+	}, [id]);
+
+	useEffect(() => {
+		setRefreshedLaptop(null);
+	}, [id]);
+
+	// B4: when the user comes back to this tab, reload the product so the
+	// stock figure (and the quantity ceiling derived from it) reflects the
+	// server instead of staying stale for as long as the tab stays open.
+	useEffect(() => {
+		const handleWindowFocus = () => {
+			refreshLaptop();
+		};
+		window.addEventListener("focus", handleWindowFocus);
+		return () => window.removeEventListener("focus", handleWindowFocus);
+	}, [refreshLaptop]);
+
+	// Keep the chosen quantity within the real stock after a refresh.
+	useEffect(() => {
+		if (laptop && quantity > laptop.stock) {
+			setQuantity(Math.max(1, laptop.stock));
+		}
+	}, [laptop, quantity]);
 
 	
 	useEffect(() => {
@@ -165,21 +206,41 @@ const ProductDetailPage: React.FC = () => {
 	};
 
 	const handleAddToCart = async () => {
-		if (laptop) {
+		if (!laptop || cartBusy) return;
+		setCartBusy(true);
+		try {
 			await addToCart(laptop.id, quantity);
+		} finally {
+			setCartBusy(false);
 		}
+		// CartContext swallows add-to-cart errors behind its own generic
+		// toast, so the page cannot tell failure from success here; refreshing
+		// after every attempt still guarantees the shown stock and the
+		// quantity ceiling snap back to the truth after a rejected attempt
+		// (e.g. INSUFFICIENT_STOCK on a stale tab).
+		refreshLaptop();
 	};
 
 	const handleBuyNow = async () => {
-		if (laptop) {
-			try {
-				
-				await addToCartAndSelect(laptop.id, quantity);
-				
-				navigate("/cart");
-			} catch (error) {
-				console.error("Error in buy now:", error);
+		if (!laptop || cartBusy) return;
+		setCartBusy(true);
+		try {
+			await addToCartAndSelect(laptop.id, quantity);
+			navigate("/cart");
+		} catch (error) {
+			// Surface the server's own message (e.g. "Not enough stock
+			// available") instead of swallowing it, and reload the product
+			// so the stock figure + quantity ceiling correct themselves.
+			logApiError("Error in buy now:", error);
+			// CartContext.addToCartAndSelect already toasted this exact
+			// error before rethrowing it (flagged __toastShown); only toast
+			// here for errors that have not been surfaced yet.
+			if ((error as any)?.__toastShown !== true) {
+				toast.error(getApiErrorMessage(error, "Có lỗi xảy ra khi thêm vào giỏ hàng"));
 			}
+			refreshLaptop();
+		} finally {
+			setCartBusy(false);
 		}
 	};
 
@@ -580,7 +641,7 @@ const ProductDetailPage: React.FC = () => {
 									size="large"
 									startIcon={<ShoppingCart />}
 									onClick={handleAddToCart}
-									disabled={laptop.stock === 0}
+									disabled={laptop.stock === 0 || cartBusy}
 									sx={ctaButtonSx}
 								>
 									{laptop.stock === 0 ? "Hết hàng" : "Thêm vào giỏ hàng"}
@@ -589,7 +650,7 @@ const ProductDetailPage: React.FC = () => {
 									variant="contained"
 									size="large"
 									onClick={handleBuyNow}
-									disabled={laptop.stock === 0}
+									disabled={laptop.stock === 0 || cartBusy}
 									sx={ctaButtonSx}
 								>
 									{laptop.stock === 0 ? "Hết hàng" : "Mua ngay"}

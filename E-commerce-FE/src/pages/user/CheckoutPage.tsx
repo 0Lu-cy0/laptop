@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
 	Container,
 	Typography,
@@ -30,6 +30,7 @@ import { shippingService, ShippingCalculation } from "../../services/shippingSer
 import { couponService, CouponSuggestion } from "../../services/couponService";
 import { userService } from "../../services/userService";
 import toast from "react-hot-toast";
+import { getApiErrorMessage, logApiError } from "../../utils/apiError";
 
 interface CheckoutFormData {
 	name: string;
@@ -48,8 +49,11 @@ const CheckoutPage: React.FC = () => {
 	const [couponSuggestions, setCouponSuggestions] = useState<CouponSuggestion[]>([]);
 	const [selectedCoupon, setSelectedCoupon] = useState<string | null>(null);
 	const [couponDiscount, setCouponDiscount] = useState(0);
+	const [orderPlaced, setOrderPlaced] = useState(false);
+	const [cartSeen, setCartSeen] = useState(false);
+	const submittingRef = useRef(false);
 
-	const { cart, selectedItems, getSelectedTotalPrice, clearCart } = useCart();
+	const { cart, selectedItems, getSelectedTotalPrice, refreshCart } = useCart();
 	const navigate = useNavigate();
 	const {
 		register,
@@ -121,8 +125,15 @@ const CheckoutPage: React.FC = () => {
 					});
 					setShippingInfo(result);
 				} catch (error) {
-					console.error("❌ Shipping calculation error:", error);
-					toast.error("Không thể tính phí ship");
+					logApiError("Shipping calculation error:", error);
+					toast.error(
+						getApiErrorMessage(
+							error,
+							error instanceof Error && error.message
+								? error.message
+								: "Không thể tính phí vận chuyển",
+						),
+					);
 				} finally {
 					setShippingLoading(false);
 				}
@@ -191,6 +202,13 @@ const CheckoutPage: React.FC = () => {
 	};
 
 	const onSubmit = async (data: CheckoutFormData) => {
+		// Chống gửi trùng (B2): khoá đồng bộ ngay khi vào hàm, trước mọi await,
+		// nên cú click thứ hai / phím Enter lặp lại bị bỏ qua dù React chưa render
+		// lại trạng thái disabled của nút.
+		if (submittingRef.current) {
+			return;
+		}
+		submittingRef.current = true;
 		try {
 			setLoading(true);
 
@@ -212,7 +230,13 @@ const CheckoutPage: React.FC = () => {
 
 			const result = await orderService.createOrderFromSelectedItems(orderData);
 
-			clearCart();
+			// G-F4/B7: KHÔNG clearCart() ở đây — lệnh đó gọi DELETE /cart/clear,
+			// xoá TOÀN BỘ giỏ server kể cả món user không mua. BE đã tự gỡ đúng
+			// các món đã đặt khi tạo đơn, nên chỉ cần nạp lại giỏ để đồng bộ.
+			// setOrderPlaced(true) chặn guard "chưa chọn món" đá ngược về /cart
+			// trong lúc trạng thái giỏ đang được làm mới.
+			setOrderPlaced(true);
+			await refreshCart();
 
 			if (result.paymentUrl) {
 				
@@ -222,20 +246,20 @@ const CheckoutPage: React.FC = () => {
 				navigate("/orders");
 			}
 		} catch (error: any) {
-			const errorMessage = error?.response?.data?.message || "Có lỗi xảy ra khi đặt hàng";
-			toast.error(errorMessage);
-			console.error("Checkout error:", error);
+			logApiError("Checkout error:", error);
+			toast.error(getApiErrorMessage(error, "Có lỗi xảy ra khi đặt hàng"));
 		} finally {
+			submittingRef.current = false;
 			setLoading(false);
 		}
 	};
 
 	
 	useEffect(() => {
-		if (items.length === 0) {
-			navigate("/cart");
+		if (cart !== null) {
+			setCartSeen(true);
 		}
-	}, [items.length, navigate]);
+	}, [cart]);
 	return (
 		<Layout>
 			<Container maxWidth="lg" sx={{ py: 4 }}>
@@ -243,6 +267,25 @@ const CheckoutPage: React.FC = () => {
 					Thanh toán
 				</Typography>
 
+				{!cartSeen ? (
+					<Box sx={{ display: "flex", justifyContent: "center", py: 8 }}>
+						<CircularProgress />
+					</Box>
+				) : items.length === 0 && !orderPlaced ? (
+					<Alert severity="info" sx={{ mt: 2 }}>
+						<Typography variant="subtitle1" gutterBottom>
+							Bạn chưa chọn sản phẩm nào để thanh toán
+						</Typography>
+						<Typography variant="body2" sx={{ mb: 2 }}>
+							Trang thanh toán chỉ gồm các sản phẩm bạn đã tích chọn trong giỏ
+							hàng. Hãy quay lại giỏ hàng, chọn ít nhất một sản phẩm rồi bấm
+							&quot;Mua hàng&quot; để tiếp tục.
+						</Typography>
+						<Button variant="contained" onClick={() => navigate("/cart")}>
+							Về giỏ hàng
+						</Button>
+					</Alert>
+				) : (
 				<Grid container spacing={3}>
 					<Grid item xs={12} md={8}>
 						<Paper sx={{ p: 3 }}>
@@ -398,20 +441,24 @@ const CheckoutPage: React.FC = () => {
 									<CircularProgress size={20} />
 								) : shippingInfo ? (
 									<Box sx={{ textAlign: "right" }}>
-										<Typography>
+										<Box sx={{ display: "flex", justifyContent: "flex-end", alignItems: "center" }}>
 											{shippingInfo.freeShipping ? (
 												<Chip label="Miễn phí" color="success" size="small" />
 											) : (
-												formatPrice(shippingInfo.shippingFee)
+												<Typography>{formatPrice(shippingInfo.shippingFee)}</Typography>
 											)}
-										</Typography>
+										</Box>
 										<Typography variant="caption" color="text.secondary">
 											~{shippingInfo.distance.toFixed(1)}km,{" "}
 											{shippingInfo.estimatedTime} phút
 										</Typography>
 									</Box>
 								) : (
-									<Typography color="text.secondary">Nhập địa chỉ để tính</Typography>
+									<Typography color="text.secondary">
+										{street && district && city
+											? "Sẽ được tính khi đặt đơn"
+											: "Nhập địa chỉ để tính"}
+									</Typography>
 								)}
 							</Box>
 							{selectedCoupon && (
@@ -425,11 +472,20 @@ const CheckoutPage: React.FC = () => {
 							)}
 							<Divider sx={{ my: 2 }} />
 							<Box sx={{ display: "flex", justifyContent: "space-between" }}>
-								<Typography variant="h6">Tổng cộng:</Typography>
+								<Typography variant="h6">{shippingInfo ? "Tổng cộng:" : "Tổng tạm tính:"}</Typography>
 								<Typography variant="h6" color="primary">
 									{formatPrice(getFinalTotal())}
 								</Typography>
 							</Box>
+							{!shippingInfo && (
+								<Typography
+									variant="caption"
+									color="text.secondary"
+									sx={{ display: "block", mt: 0.5 }}
+								>
+									Chưa gồm phí vận chuyển — phí ship sẽ được tính khi đặt đơn.
+								</Typography>
+							)}
 							{couponSuggestions.length > 0 && (
 								<>
 									<Divider sx={{ my: 2 }} />
@@ -513,6 +569,7 @@ const CheckoutPage: React.FC = () => {
 						</Paper>
 					</Grid>
 				</Grid>
+				)}
 			</Container>
 		</Layout>
 	);

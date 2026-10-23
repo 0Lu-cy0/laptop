@@ -128,7 +128,7 @@ class AuthService {
 
 	async refreshToken(oldRefreshToken: string): Promise<{ accessToken: string; refreshToken: string }> {
 		if (!oldRefreshToken) {
-			throw new ApiException(ErrorCode.BAD_REQUEST, "Refresh token is required");
+			throw new ApiException(ErrorCode.UNAUTHORIZED, "Refresh token is required");
 		}
 		let payload: any;
 		try {

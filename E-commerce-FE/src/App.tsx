@@ -1,5 +1,5 @@
 import React from "react";
-import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { ThemeProvider } from "@mui/material/styles";
 import { CssBaseline } from "@mui/material";
 import { ConfigProvider } from "antd";
@@ -20,6 +20,8 @@ import CheckoutPage from "./pages/user/CheckoutPage";
 import OrderSuccessPage from "./pages/user/OrderSuccessPage";
 import OrderFailedPage from "./pages/user/OrderFailedPage";
 import OrdersPage from "./pages/user/OrdersPage";
+import OrderDetailPage from "./pages/user/OrderDetailPage";
+import NotFoundPage from "./pages/NotFoundPage";
 import ProfilePage from "./pages/user/ProfilePage";
 import UpdateProfilePage from "./pages/user/UpdateProfilePage";
 import AddressPage from "./pages/user/AddressPage";
@@ -46,13 +48,14 @@ interface ProtectedRouteProps {
 
 const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, adminOnly = false }) => {
 	const { user, loading } = useAuth();
+	const location = useLocation();
 
 	if (loading) {
 		return <div>Loading...</div>;
 	}
 
 	if (!user) {
-		return <Navigate to="/login" replace />;
+		return <Navigate to="/login" replace state={{ from: location }} />;
 	}
 
 	if (adminOnly && user.role !== "admin") {
@@ -110,10 +113,26 @@ const App: React.FC = () => {
 									}
 								/>
 								<Route
+									path="/order-success"
+									element={
+										<ProtectedRoute>
+											<OrderSuccessPage />
+										</ProtectedRoute>
+									}
+								/>
+								<Route
 									path="/order-success/:orderNumber"
 									element={
 										<ProtectedRoute>
 											<OrderSuccessPage />
+										</ProtectedRoute>
+									}
+								/>
+								<Route
+									path="/order-failed"
+									element={
+										<ProtectedRoute>
+											<OrderFailedPage />
 										</ProtectedRoute>
 									}
 								/>
@@ -130,6 +149,14 @@ const App: React.FC = () => {
 									element={
 										<ProtectedRoute>
 											<OrdersPage />
+										</ProtectedRoute>
+									}
+								/>
+								<Route
+									path="/orders/:orderNumber"
+									element={
+										<ProtectedRoute>
+											<OrderDetailPage />
 										</ProtectedRoute>
 									}
 								/>
@@ -282,7 +309,7 @@ const App: React.FC = () => {
 									}
 								/>
 
-								<Route path="*" element={<Navigate to="/" replace />} />
+								<Route path="*" element={<NotFoundPage />} />
 							</Routes>
 
 							<Toaster

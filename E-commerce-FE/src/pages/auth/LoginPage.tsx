@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Container, Paper, TextField, Typography, Box, Link, Alert, CircularProgress } from "@mui/material";
 import { useForm } from "react-hook-form";
-import { useNavigate, Link as RouterLink } from "react-router-dom";
+import { useNavigate, useLocation, Link as RouterLink } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import { Email, Lock, ArrowForward } from "@mui/icons-material";
 import { tokens } from "../../theme/tokens";
@@ -111,6 +111,7 @@ const LoginPage: React.FC = () => {
 	const { login } = useAuth();
 	const shouldReduceMotion = useReducedMotion();
 	const navigate = useNavigate();
+	const location = useLocation();
 	const {
 		register,
 		handleSubmit,
@@ -126,7 +127,22 @@ const LoginPage: React.FC = () => {
 			
 
 			
-			if (loginResponse?.data?.role === "admin") {
+			const isAdmin = loginResponse?.data?.role === "admin";
+			const fromState = (location.state as { from?: string } | null)?.from;
+			let savedReturnTo: string | null = null;
+			try {
+				savedReturnTo = sessionStorage.getItem("nckh_return_to");
+				if (savedReturnTo) sessionStorage.removeItem("nckh_return_to");
+			} catch {
+				// sessionStorage không khả dụng — bỏ qua đích đã lưu
+			}
+			let destination = fromState || savedReturnTo;
+			if (destination && destination.startsWith("/admin") && !isAdmin) {
+				destination = null;
+			}
+			if (destination) {
+				navigate(destination);
+			} else if (isAdmin) {
 				navigate("/admin");
 			} else {
 				navigate("/");

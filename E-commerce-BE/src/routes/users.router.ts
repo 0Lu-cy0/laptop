@@ -35,6 +35,8 @@ router.put("/admin/users/:id/status", asyncHandler(userController.updateUserStat
 
 router.get("/avatar/history", asyncHandler(userController.getAvatarHistory));
 
+router.post("/avatar", uploadAvatar, handleUploadError, asyncHandler(userController.uploadAvatar));
+
 router.get("/:id", asyncHandler(userController.getUserById));
 
 export const Users = router;

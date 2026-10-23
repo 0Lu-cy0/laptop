@@ -62,6 +62,20 @@ export const getAvatarHistory = async (req: Request, res: Response) => {
 		.json(new ApiResponse(true, "Avatar history retrieved successfully", 200, undefined, history));
 };
 
+export const uploadAvatar = async (req: Request, res: Response) => {
+	const userId = (req as any).user?.userId;
+
+	if (!userId) {
+		return res.status(401).json(new ApiResponse(false, "Unauthorized", 401));
+	}
+
+	const file = req.file as Express.Multer.File | undefined;
+	const result = await UserService.uploadAvatar(userId, file);
+	return res
+		.status(200)
+		.json(new ApiResponse(true, "Avatar uploaded successfully", 200, undefined, result));
+};
+
 export const changePassword = async (req: Request, res: Response) => {
 	const userId = (req as any).user?.userId;
 	const { currentPassword, newPassword } = req.body;

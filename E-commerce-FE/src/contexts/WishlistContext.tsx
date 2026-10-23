@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from "react";
 import { wishlistService, WishlistItem } from "../services/wishlistService";
 import { useAuth } from "./AuthContext";
+import toast from "react-hot-toast";
+import { getApiErrorMessage, logApiError } from "../utils/apiError";
 
 interface WishlistContextType {
 	items: WishlistItem[];
@@ -47,7 +49,8 @@ export const WishlistProvider: React.FC<WishlistProviderProps> = ({ children }) 
 		try {
 			const data = await wishlistService.getWishlist();
 			setItems(data.items);
-		} catch {
+		} catch (error) {
+			logApiError("WishlistContext.loadWishlist", error);
 		} finally {
 			setLoading(false);
 		}
@@ -59,7 +62,9 @@ export const WishlistProvider: React.FC<WishlistProviderProps> = ({ children }) 
 				await wishlistService.removeFromWishlist(productId);
 				setItems((prev) => prev.filter((item) => item.productId !== productId));
 				return false;
-			} catch {
+			} catch (error) {
+				logApiError("WishlistContext.toggle.remove", error);
+				toast.error(getApiErrorMessage(error, "Không thể xoá khỏi danh sách yêu thích"));
 				return true;
 			}
 		}
@@ -75,7 +80,9 @@ export const WishlistProvider: React.FC<WishlistProviderProps> = ({ children }) 
 				await loadWishlist();
 			}
 			return true;
-		} catch {
+		} catch (error) {
+			logApiError("WishlistContext.toggle.add", error);
+			toast.error(getApiErrorMessage(error, "Không thể thêm vào danh sách yêu thích"));
 			return false;
 		}
 	};

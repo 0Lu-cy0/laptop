@@ -11,6 +11,7 @@ router.get("/available", couponController.getAvailableCoupons);
 
 router.get("/", couponController.getAllCoupons);
 
+router.get("/validate", asyncHandler(couponController.validateCoupon));
 router.get("/:id", couponController.getCouponById);
 
 router.post("/", authMiddleware, couponController.createCoupon);
@@ -20,7 +21,6 @@ router.put("/:id", authMiddleware, couponController.updateCoupon);
 router.delete("/:id", authMiddleware, couponController.deleteCoupon);
 
 
-router.get("/validate", asyncHandler(couponController.validateCoupon));
 
 router.post("/apply", authMiddleware, asyncHandler(couponController.applyCoupon));
 

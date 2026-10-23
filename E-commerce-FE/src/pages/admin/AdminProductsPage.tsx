@@ -17,6 +17,7 @@ import {
 	Chip,
 	Avatar,
 	CircularProgress,
+	TablePagination,
 } from "@mui/material";
 import { Add, Edit, Delete, Visibility, Star } from "@mui/icons-material";
 import { productService } from "../../services/productService";
@@ -39,14 +40,26 @@ const AdminProductsPage: React.FC = () => {
 	const [loading, setLoading] = useState(false);
 	const [dialogOpen, setDialogOpen] = useState(false);
 	const [editProduct, setEditProduct] = useState<any>(null);
+	// BE pagination is 1-based: page 1 is the first page (page=0 used to
+	// make the BE compute a negative skip and return 500, leaving an empty table).
+	const [page, setPage] = useState(1);
+	const [total, setTotal] = useState(0);
+	const [rowsPerPage, setRowsPerPage] = useState(12);
 
-	
-	const loadProducts = async () => {
+	const loadProducts = async (targetPage: number = 1) => {
 		try {
 			setLoading(true);
-			const result = await productService.getProducts(0, 50);
+			const result = await productService.getProducts(targetPage, 50);
 			if (result.success && result.data?.data?.products) {
 				setProducts(result.data.data.products);
+				const pagination = result.data.data.pagination;
+				if (pagination) {
+					setPage(pagination.page);
+					setTotal(pagination.total);
+					setRowsPerPage(pagination.limit);
+				}
+			} else {
+				toast.error(result.message || "Có lỗi khi tải danh sách sản phẩm");
 			}
 		} catch (error) {
 			console.error("Error loading products:", error);
@@ -57,7 +70,7 @@ const AdminProductsPage: React.FC = () => {
 	};
 
 	useEffect(() => {
-		loadProducts();
+		loadProducts(1);
 	}, []);
 
 	
@@ -70,7 +83,7 @@ const AdminProductsPage: React.FC = () => {
 	const handleFormSubmit = async () => {
 		setDialogOpen(false);
 		setEditProduct(null);
-		await loadProducts();
+		await loadProducts(page);
 	};
 
 	
@@ -152,6 +165,19 @@ const AdminProductsPage: React.FC = () => {
 						</TableBody>
 					</Table>
 				</TableContainer>
+			)}
+
+			{!loading && (
+				<TablePagination
+					component="div"
+					count={total}
+					page={page - 1}
+					rowsPerPage={rowsPerPage}
+					rowsPerPageOptions={[rowsPerPage]}
+					onPageChange={(_, newPage) => loadProducts(newPage + 1)}
+					labelRowsPerPage="Số dòng mỗi trang"
+					labelDisplayedRows={({ from, to, count }) => `${from}–${to} trong ${count}`}
+				/>
 			)}
 
 			<Dialog open={dialogOpen} onClose={handleFormCancel} maxWidth="md" fullWidth>
