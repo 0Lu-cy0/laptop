@@ -17,6 +17,7 @@ import { useNavigate, Link as RouterLink } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import { LockReset } from "@mui/icons-material";
 import { authService } from "../../services/authService";
+import { getApiErrorMessage, logApiError } from "../../utils/apiError";
 import Layout from "../../components/layout/Layout";
 import toast from "react-hot-toast";
 
@@ -64,7 +65,8 @@ const ForgotPasswordPage: React.FC = () => {
 				setActiveStep(1);
 			}
 		} catch (error: any) {
-			toast.error(error.message || "Có lỗi xảy ra khi gửi OTP");
+			logApiError("ForgotPasswordPage: send OTP failed", error);
+			toast.error(getApiErrorMessage(error, "Có lỗi xảy ra khi gửi OTP"));
 		} finally {
 			setLoading(false);
 		}
@@ -85,7 +87,8 @@ const ForgotPasswordPage: React.FC = () => {
 				navigate("/login");
 			}
 		} catch (error: any) {
-			toast.error(error.message || "Có lỗi xảy ra khi đặt lại mật khẩu");
+			logApiError("ForgotPasswordPage: reset password failed", error);
+			toast.error(getApiErrorMessage(error, "Có lỗi xảy ra khi đặt lại mật khẩu"));
 		} finally {
 			setLoading(false);
 		}

@@ -103,7 +103,8 @@ api.interceptors.response.use(
 				
 				if (
 					!window.location.pathname.includes("/login") &&
-					!window.location.pathname.includes("/register")
+					!window.location.pathname.includes("/register") &&
+					!window.location.pathname.includes("/forgot-password")
 				) {
 					console.error("Failed to refresh token, redirecting to login...");
 					rememberReturnTo();

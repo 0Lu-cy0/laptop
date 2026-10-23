@@ -163,10 +163,10 @@ class AuthService {
 
 		const otp = Math.floor(100000 + Math.random() * 900000).toString();
 
-		const redisKey = `reset-otp:${email}`;
-		await cacheService.set(redisKey, otp, 60);
-
 		await emailService.sendPasswordResetOTP(email, otp);
+
+		const redisKey = `reset-otp:${email}`;
+		await cacheService.set(redisKey, otp, 600);
 
 		return { message: "OTP has been sent to your email." };
 	}

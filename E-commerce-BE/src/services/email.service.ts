@@ -1,6 +1,8 @@
 import nodemailer from "nodemailer";
 import { getOTPEmailTemplate, getOrderConfirmationEmailTemplate } from "../utils/emailTemplates";
 import { logger } from "../config/logger";
+import { ApiException } from "../exception/ApiException";
+import ErrorCode from "../exception/ErrorCode";
 
 class EmailService {
 	private transporter;
@@ -29,7 +31,10 @@ class EmailService {
 			logger.info(`Email sent successfully to ${to}`);
 		} catch (error) {
 			logger.error(`Error sending email to ${to}:`, error);
-			throw new Error("Failed to send email.");
+			throw new ApiException(
+				ErrorCode.INTERNAL_ERROR,
+				"Không gửi được email chứa mã OTP. Vui lòng kiểm tra lại địa chỉ email hoặc thử lại sau.",
+			);
 		}
 	}
 
