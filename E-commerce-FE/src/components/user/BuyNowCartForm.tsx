@@ -20,12 +20,13 @@ import {
 	ListItemAvatar,
 	Avatar,
 } from "@mui/material";
-import { Payments, PhoneAndroid } from "@mui/icons-material";
+import { Payments, PhoneAndroid, AddLocationAlt } from "@mui/icons-material";
 import { useForm, Controller } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { CartItem } from "../../services/cartService";
 import { userService, UserAddress } from "../../services/userService";
+import MissingDefaultAddressDialog from "./MissingDefaultAddressDialog";
 
 interface BuyNowCartFormProps {
 	cartItems: CartItem[];
@@ -52,6 +53,7 @@ const BuyNowCartForm: React.FC<BuyNowCartFormProps> = ({
 	const [orderResult, setOrderResult] = useState<any>(null);
 	const [defaultAddress, setDefaultAddress] = useState<UserAddress | null>(null);
 	const [checkingAddress, setCheckingAddress] = useState(true);
+	const [noAddressDialogOpen, setNoAddressDialogOpen] = useState(false);
 	const navigate = useNavigate();
 
 	
@@ -60,11 +62,7 @@ const BuyNowCartForm: React.FC<BuyNowCartFormProps> = ({
 			try {
 				const address = await userService.getDefaultAddress();
 				if (!address) {
-					toast.error("Bạn chưa có địa chỉ mặc định. Vui lòng thêm địa chỉ trước!");
-					
-					setTimeout(() => {
-						navigate("/profile", { state: { tab: "addresses", returnTo: "/buy-now-cart" } });
-					}, 2000);
+					setNoAddressDialogOpen(true);
 				} else {
 					setDefaultAddress(address);
 				}
@@ -252,9 +250,22 @@ const BuyNowCartForm: React.FC<BuyNowCartFormProps> = ({
 		return (
 			<Card sx={{ maxWidth: 600, mx: "auto", mt: 4 }}>
 				<CardContent>
-					<Alert severity="error">
-						Bạn chưa có địa chỉ mặc định. Đang chuyển hướng đến trang quản lý địa chỉ...
+					<Alert severity="warning" sx={{ mb: 2 }}>
+						Bạn chưa có địa chỉ giao hàng mặc định. Tính năng mua ngay từ giỏ hàng cần địa
+						chỉ mặc định để giao hàng — hãy thêm một địa chỉ trước khi đặt hàng.
 					</Alert>
+					<Button
+						variant="contained"
+						fullWidth
+						startIcon={<AddLocationAlt />}
+						onClick={() => navigate("/addresses")}
+					>
+						Thêm địa chỉ
+					</Button>
+					<MissingDefaultAddressDialog
+						open={noAddressDialogOpen}
+						onClose={() => setNoAddressDialogOpen(false)}
+					/>
 				</CardContent>
 			</Card>
 		);

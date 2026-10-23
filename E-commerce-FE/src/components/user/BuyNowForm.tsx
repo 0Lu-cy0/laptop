@@ -21,6 +21,14 @@ import { useForm, Controller } from "react-hook-form";
 import toast from "react-hot-toast";
 import { orderService } from "../../services/orderService";
 import { couponService, CouponSuggestion } from "../../services/couponService";
+import MissingDefaultAddressDialog from "./MissingDefaultAddressDialog";
+
+const MISSING_DEFAULT_ADDRESS_TEXT = "chưa có địa chỉ giao hàng mặc định";
+
+const isMissingDefaultAddressError = (error: any): boolean => {
+	const message: string = error?.response?.data?.message || "";
+	return error?.response?.status === 400 && message.includes(MISSING_DEFAULT_ADDRESS_TEXT);
+};
 
 interface BuyNowFormProps {
 	productId: string;
@@ -51,6 +59,7 @@ const BuyNowForm: React.FC<BuyNowFormProps> = ({
 	const [couponSuggestions, setCouponSuggestions] = useState<CouponSuggestion[]>([]);
 	const [selectedCoupon, setSelectedCoupon] = useState<string | null>(null);
 	const [couponDiscount, setCouponDiscount] = useState(0);
+	const [noAddressDialogOpen, setNoAddressDialogOpen] = useState(false);
 
 	const {
 		control,
@@ -172,6 +181,8 @@ const BuyNowForm: React.FC<BuyNowFormProps> = ({
 					
 					toast.success(result.message);
 				}
+			} else if (result.message?.includes(MISSING_DEFAULT_ADDRESS_TEXT)) {
+				setNoAddressDialogOpen(true);
 			} else {
 				toast.error(result.message || "Có lỗi xảy ra");
 			}
@@ -180,7 +191,11 @@ const BuyNowForm: React.FC<BuyNowFormProps> = ({
 			console.error("Error details:", error.response?.data);
 			const errorMessage =
 				error.response?.data?.message || error.message || "Không thể đặt hàng. Vui lòng thử lại.";
-			toast.error(errorMessage);
+			if (isMissingDefaultAddressError(error)) {
+				setNoAddressDialogOpen(true);
+			} else {
+				toast.error(errorMessage);
+			}
 		} finally {
 			setLoading(false);
 		}
@@ -480,6 +495,10 @@ const BuyNowForm: React.FC<BuyNowFormProps> = ({
 					</Button>
 				</Box>
 			</CardContent>
+			<MissingDefaultAddressDialog
+				open={noAddressDialogOpen}
+				onClose={() => setNoAddressDialogOpen(false)}
+			/>
 		</Card>
 	);
 };
