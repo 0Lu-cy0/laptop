@@ -1,4 +1,6 @@
 import express, { Request, Response, NextFunction, Application } from "express";
+import path from "path";
+import fs from "fs";
 import cookieParser from "cookie-parser";
 import morgan from "morgan";
 import helmet from "helmet";
@@ -14,6 +16,15 @@ import { authMiddleware } from "./middleware/auth.middleware";
 import { adminMiddleware } from "./middleware/admin.middleware";
 
 const app: Application = express();
+
+const FE_BUILD_DIR = (() => {
+	const candidates = [
+		process.env.FE_BUILD_DIR ? path.resolve(process.env.FE_BUILD_DIR) : null,
+		path.resolve(__dirname, "../../E-commerce-FE/build"),
+		path.resolve(__dirname, "../../../E-commerce-FE/build"),
+	].filter((dir): dir is string => Boolean(dir));
+	return candidates.find((dir) => fs.existsSync(path.join(dir, "index.html")));
+})();
 
 app.use(morgan("dev"));
 app.use(helmet());
@@ -33,7 +44,8 @@ if (CASCADE_ENABLED) {
 
 setupSwagger(app);
 
-app.get("/", (req: Request, res: Response) => {
+app.get("/", (req: Request, res: Response, next: NextFunction) => {
+	if (FE_BUILD_DIR) return next();
 	res.json({
 		message: "🚀 E-commerce API is running!",
 		version: "1.0.0",
@@ -46,6 +58,15 @@ app.use("/api", routes);
 
 if (CASCADE_ENABLED) {
 	app.use("/api/admin/security", authMiddleware, adminMiddleware, securityRoutes);
+}
+
+if (FE_BUILD_DIR) {
+	const buildDir = FE_BUILD_DIR;
+	app.use(express.static(buildDir));
+	app.use((req: Request, res: Response, next: NextFunction) => {
+		if (req.method !== "GET" || req.path.startsWith("/api")) return next();
+		res.sendFile(path.join(buildDir, "index.html"));
+	});
 }
 
 app.use((req: Request, res: Response, next: NextFunction) => {

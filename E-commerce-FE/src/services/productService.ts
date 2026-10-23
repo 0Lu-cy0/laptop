@@ -1,4 +1,4 @@
-const API_BASE_URL = process.env.REACT_APP_API_URL || "http://localhost:3052";
+import { API_BASE_URL } from "./api";
 
 interface ApiResponse<T = any> {
 	success: boolean;
@@ -11,7 +11,7 @@ export const productService = {
 	async createProduct(formData: FormData): Promise<ApiResponse> {
 		try {
 
-			const response = await fetch(`${API_BASE_URL}/api/products`, {
+			const response = await fetch(`${API_BASE_URL}/products`, {
 				method: "POST",
 				credentials: "include",
 				body: formData,
@@ -34,7 +34,7 @@ export const productService = {
 	
 	async updateProduct(id: number, formData: FormData): Promise<ApiResponse> {
 		try {
-			const response = await fetch(`${API_BASE_URL}/api/products/${id}`, {
+			const response = await fetch(`${API_BASE_URL}/products/${id}`, {
 				method: "PUT",
 				credentials: "include",
 				body: formData,
@@ -56,7 +56,7 @@ export const productService = {
 	
 	async deleteProduct(id: number): Promise<ApiResponse> {
 		try {
-			const response = await fetch(`${API_BASE_URL}/api/products/${id}`, {
+			const response = await fetch(`${API_BASE_URL}/products/${id}`, {
 				method: "DELETE",
 				credentials: "include",
 			});
@@ -76,7 +76,7 @@ export const productService = {
 	
 	async getProducts(page: number = 0, size: number = 10): Promise<ApiResponse> {
 		try {
-			const response = await fetch(`${API_BASE_URL}/api/products?page=${page}&size=${size}`, {
+			const response = await fetch(`${API_BASE_URL}/products?page=${page}&size=${size}`, {
 				method: "GET",
 				credentials: "include",
 			});
@@ -97,7 +97,7 @@ export const productService = {
 	
 	async getProductById(id: number): Promise<ApiResponse> {
 		try {
-			const response = await fetch(`${API_BASE_URL}/api/products/${id}`, {
+			const response = await fetch(`${API_BASE_URL}/products/${id}`, {
 				method: "GET",
 				credentials: "include",
 			});

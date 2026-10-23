@@ -52,6 +52,7 @@ export const AppDataSource = new DataSource({
 	synchronize: true,
 	logging: false,
 	dropSchema: false,
+	...(process.env.DB_SSL === "true" ? { ssl: { rejectUnauthorized: true } } : {}),
 });
 
 export default AppDataSource;

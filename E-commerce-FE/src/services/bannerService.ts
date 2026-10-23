@@ -1,7 +1,6 @@
 import axios from "axios";
 import { Banner } from "../types";
-
-const API_BASE_URL = "http://localhost:3052/api";
+import { API_BASE_URL } from "./api";
 
 const bannerAPI = axios.create({
 	baseURL: API_BASE_URL,
