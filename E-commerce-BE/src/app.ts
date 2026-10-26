@@ -27,7 +27,21 @@ const FE_BUILD_DIR = (() => {
 })();
 
 app.use(morgan("dev"));
-app.use(helmet());
+app.use(
+	helmet({
+		contentSecurityPolicy: {
+			// G2 (list A): nới tối thiểu cho bản đồ OpenStreetMap — các directive
+			// khác giữ nguyên defaults của helmet (useDefaults=true): chỉ 2 directive
+			// dưới đây ghi đè default của chính nó; connect-src trước đây không có
+			// trong defaults nên fallback về default-src 'self', nay khai báo tường
+			// minh 'self' + Nominatim để API cùng origin vẫn chạy.
+			directives: {
+				"img-src": ["'self'", "data:", "https://*.tile.openstreetmap.org"],
+				"connect-src": ["'self'", "https://nominatim.openstreetmap.org"],
+			},
+		},
+	}),
+);
 app.use(compression());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));

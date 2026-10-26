@@ -180,8 +180,36 @@ async function handleFinished(req: Request, res: Response): Promise<void> {
 }
 
 export const cascadeScoring = (req: Request, res: Response, next: NextFunction) => {
+	// [listA-race] Dong bo hoa scoring truoc khi response flush.
+	// Truoc day: res.on("finish") -> void handleFinished() — scoring va ghi
+	// co Redis chi chay SAU KHI response da tra ve client, nen request ke
+	// tiep (dau do buy-now/change-password) doc co truoc khi co duoc ghi
+	// -> lot gate du phien da bi BLOCK (tai hien: dau do 201 trong cua so
+	// [BLOCK_ts - latency, BLOCK_ts) cua decisions log).
+	// Nay: boc res.end — handler van chay binh thuong, nhung flush that
+	// (originalEnd, giu nguyen compression) chi xay ra SAU KHI handleFinished
+	// xong, tuc la sau khi setStepupFlag (neu BLOCK) da ghi xong vao Redis.
+	// He qua: response thuong phai doi them 1 vong sidecar (xem bao cao),
+	// nhung gate cua request ke tiep luon thay co neu phien vua bi BLOCK.
+	let scored = false;
+	const runOnce = async (): Promise<void> => {
+		if (scored) return;
+		scored = true;
+		await handleFinished(req, res);
+	};
+	const originalEnd = (res as unknown as { end: (...args: unknown[]) => unknown }).end.bind(res);
+	(res as unknown as { end: (...args: unknown[]) => unknown }).end = (...args: unknown[]) => {
+		void runOnce().then(
+			() => originalEnd(...args),
+			() => originalEnd(...args),
+		);
+		return res;
+	};
+	// Du phong: neu response ket thuc ma khong qua end bi boc, finish van
+	// kich scoring 1 lan duy nhat nho co scored (finish sau end that cung
+	// la no-op vi scored da true).
 	res.on("finish", () => {
-		void handleFinished(req, res);
+		void runOnce();
 	});
 	next();
 };

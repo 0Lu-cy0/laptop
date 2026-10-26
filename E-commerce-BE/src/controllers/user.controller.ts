@@ -199,6 +199,30 @@ export const updateUserStatus = async (req: Request, res: Response) => {
 	);
 };
 
+export const updateUserRole = async (req: Request, res: Response) => {
+	const user = (req as any).user;
+	const userRole = user?.role;
+	if (userRole !== "admin") {
+		return res.status(403).json(new ApiResponse(false, "Forbidden - Admin access required", 403));
+	}
+
+	const { id } = req.params;
+	const { role } = req.body;
+	const result = await UserService.updateUserRole(id, role);
+	return res.status(200).json(
+		ApiResponse.success(
+			{
+				user: result,
+				userId: id,
+				newRole: role,
+				updatedAt: new Date().toISOString(),
+				updatedBy: (req as any).user?.userId,
+			},
+			"User role updated successfully",
+		),
+	);
+};
+
 export const getDefaultAddress = async (req: Request, res: Response) => {
 	const userId = (req as any).user?.userId;
 	if (!userId) {

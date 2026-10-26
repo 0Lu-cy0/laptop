@@ -19,7 +19,7 @@ class ReviewController {
 
 			const review = await this.reviewService.createReview(userId, req.body);
 
-			res.status(201).json(ApiResponse.success(review, "Tạo đánh giá thành công. Đang chờ duyệt."));
+			res.status(201).json(ApiResponse.success(review, "Tạo đánh giá thành công. Đánh giá của bạn đã được đăng."));
 		} catch (error) {
 			next(error);
 		}

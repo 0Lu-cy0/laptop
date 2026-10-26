@@ -105,6 +105,7 @@ const AdminUsersPage: React.FC = () => {
 	const [detailLoading, setDetailLoading] = useState(false);
 	const [editUser, setEditUser] = useState<AdminUser | null>(null);
 	const [editStatus, setEditStatus] = useState<string>("active");
+	const [editRole, setEditRole] = useState<string>("user");
 	const [editSaving, setEditSaving] = useState(false);
 
 	const openDetail = async (record: AdminUser) => {
@@ -124,6 +125,7 @@ const AdminUsersPage: React.FC = () => {
 	const openEdit = (record: AdminUser) => {
 		setEditUser(record);
 		setEditStatus(record.accountStatus);
+		setEditRole(record.role);
 	};
 
 	const handleEditSave = async () => {
@@ -131,6 +133,9 @@ const AdminUsersPage: React.FC = () => {
 		setEditSaving(true);
 		try {
 			await userService.updateUserStatus(editUser.id, editStatus);
+			if (editRole !== editUser.role) {
+				await userService.updateUserRole(editUser.id, editRole);
+			}
 			message.success("Cập nhật người dùng thành công");
 			setEditUser(null);
 			fetchUsers(pagination.current, pagination.pageSize);
@@ -223,7 +228,9 @@ const AdminUsersPage: React.FC = () => {
 		);
 
 	const getRoleText = (role: string) => {
-		return role === "admin" ? "Quản trị viên" : "Người dùng";
+		if (role === "admin") return "Quản trị viên";
+		if (role === "shop_owner") return "Chủ cửa hàng";
+		return "Người dùng";
 	};
 
 	const columns = [
@@ -513,12 +520,19 @@ const AdminUsersPage: React.FC = () => {
 									<div style={{ marginBottom: "6px", fontWeight: typography.fontWeight.medium }}>
 										Vai trò
 									</div>
-									<Tag
-										icon={getRoleIcon(editUser.role)}
-										style={{ ...getRoleStyle(editUser.role), fontWeight: typography.fontWeight.medium }}
+									<Select
+										value={editRole}
+										onChange={(value) => setEditRole(value)}
+										style={{ width: "100%" }}
+										aria-label="Vai trò"
 									>
-										{getRoleText(editUser.role)}
-									</Tag>
+										<Option value="admin">Quản trị viên</Option>
+										<Option value="user">Người dùng</Option>
+										<Option value="shop_owner">Chủ cửa hàng</Option>
+									</Select>
+									<div style={{ marginTop: "6px", fontSize: "12px", color: colors.text.secondary }}>
+										Quyền mới có hiệu lực sau khi người dùng đăng nhập lại.
+									</div>
 								</div>
 								<div>
 									<div style={{ marginBottom: "6px", fontWeight: typography.fontWeight.medium }}>

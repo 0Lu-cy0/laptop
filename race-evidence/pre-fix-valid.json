@@ -1,0 +1,102 @@
+{
+  "account_email": "lista-race-202610260537584539@example.com",
+  "user_id": "cb8fe5d2-9350-48ec-8903-d90de01eaba6",
+  "lsid": "076883e3-8933-49fa-9462-af49aee0fc66",
+  "probe": "valid",
+  "expect": "pre-fix",
+  "cycles_run": 3,
+  "first_blocked_cycle": 3,
+  "candidate_cycle": 2,
+  "post401": [
+    {
+      "n": 1,
+      "status": 401,
+      "code": "STEPUP_REQUIRED",
+      "kind": "BLOCKED",
+      "latency_ms": 7.3
+    },
+    {
+      "n": 2,
+      "status": 401,
+      "code": "STEPUP_REQUIRED",
+      "kind": "BLOCKED",
+      "latency_ms": 5.6
+    },
+    {
+      "n": 3,
+      "status": 401,
+      "code": "STEPUP_REQUIRED",
+      "kind": "BLOCKED",
+      "latency_ms": 8.2
+    }
+  ],
+  "post401_all_blocked": true,
+  "confirmed_race_cycles": [
+    2
+  ],
+  "block_line": {
+    "ts": "2026-10-26T05:37:59.946Z",
+    "unix": 1792993079.946,
+    "type": "decision",
+    "user_id": "cb8fe5d2-9350-48ec-8903-d90de01eaba6",
+    "role": "user",
+    "lsid": "076883e3-8933-49fa-9462-af49aee0fc66",
+    "method": "POST",
+    "endpoint": "/api/orders/buy-now",
+    "path": "/api/orders/buy-now",
+    "status": 201,
+    "scored": true,
+    "decision": "BLOCK",
+    "level": 2,
+    "s1": 0.9965739008419083,
+    "s2": 11.201990604400635,
+    "mode": "full",
+    "model_version": "cascade_v4.2-cal",
+    "sidecar_latency_ms": 79.32,
+    "session_id": "ses_11bcc7e58799",
+    "flag_set": true,
+    "latency_ms": 101
+  },
+  "verdict": "RACE_CAUGHT_CONFIRMED",
+  "cycles": [
+    {
+      "cycle": 1,
+      "driver": "GET /api/orders/:orderId (42)",
+      "driver_status": 404,
+      "driver_latency_ms": 9.3,
+      "driver_recv_wall": "2026-10-26T05:37:59.359+00:00",
+      "probe_status": 201,
+      "probe_code": null,
+      "probe_latency_ms": 486.5,
+      "probe_send_wall": "2026-10-26T05:37:59.359+00:00",
+      "probe_recv_wall": "2026-10-26T05:37:59.846+00:00",
+      "probe_kind": "PASSED"
+    },
+    {
+      "cycle": 2,
+      "driver": "GET /api/payment/:orderNumber (53)",
+      "driver_status": 404,
+      "driver_latency_ms": 57.9,
+      "driver_recv_wall": "2026-10-26T05:37:59.904+00:00",
+      "probe_status": 201,
+      "probe_code": null,
+      "probe_latency_ms": 106.9,
+      "probe_send_wall": "2026-10-26T05:37:59.904+00:00",
+      "probe_recv_wall": "2026-10-26T05:38:00.011+00:00",
+      "probe_kind": "PASSED"
+    },
+    {
+      "cycle": 3,
+      "driver": "POST /api/coupons/apply (71)",
+      "driver_status": 404,
+      "driver_latency_ms": 9.0,
+      "driver_recv_wall": "2026-10-26T05:38:00.020+00:00",
+      "probe_status": 401,
+      "probe_code": "STEPUP_REQUIRED",
+      "probe_latency_ms": 8.0,
+      "probe_send_wall": "2026-10-26T05:38:00.020+00:00",
+      "probe_recv_wall": "2026-10-26T05:38:00.028+00:00",
+      "probe_kind": "BLOCKED"
+    }
+  ]
+}

@@ -1,0 +1,144 @@
+{
+  "account_email": "lista-race-202610260537555977@example.com",
+  "user_id": "ae57765b-7ab0-48d9-8857-63a80c37b554",
+  "lsid": "1cd007d1-0ca0-448c-8977-ad11e3fb03aa",
+  "probe": "empty",
+  "expect": "pre-fix",
+  "cycles_run": 6,
+  "first_blocked_cycle": 6,
+  "candidate_cycle": 5,
+  "post401": [
+    {
+      "n": 1,
+      "status": 401,
+      "code": "STEPUP_REQUIRED",
+      "kind": "BLOCKED",
+      "latency_ms": 6.8
+    },
+    {
+      "n": 2,
+      "status": 401,
+      "code": "STEPUP_REQUIRED",
+      "kind": "BLOCKED",
+      "latency_ms": 11.5
+    },
+    {
+      "n": 3,
+      "status": 401,
+      "code": "STEPUP_REQUIRED",
+      "kind": "BLOCKED",
+      "latency_ms": 7.3
+    }
+  ],
+  "post401_all_blocked": true,
+  "confirmed_race_cycles": [
+    2,
+    3,
+    4,
+    5
+  ],
+  "block_line": {
+    "ts": "2026-10-26T05:37:55.886Z",
+    "unix": 1792993075.886,
+    "type": "decision",
+    "user_id": "ae57765b-7ab0-48d9-8857-63a80c37b554",
+    "role": "user",
+    "lsid": "1cd007d1-0ca0-448c-8977-ad11e3fb03aa",
+    "method": "GET",
+    "endpoint": "/api/payment/:orderNumber",
+    "path": "/api/payment/LISTA-RACE-NO-ORDER",
+    "status": 404,
+    "scored": true,
+    "decision": "BLOCK",
+    "level": 2,
+    "s1": null,
+    "s2": null,
+    "mode": "full",
+    "model_version": "cascade_v4.2-cal",
+    "sidecar_latency_ms": 0.028,
+    "session_id": "ses_2726a0566be9",
+    "flag_set": true,
+    "latency_ms": 157
+  },
+  "verdict": "RACE_CAUGHT_CONFIRMED",
+  "cycles": [
+    {
+      "cycle": 1,
+      "driver": "GET /api/orders/:orderId (42)",
+      "driver_status": 404,
+      "driver_latency_ms": 15.6,
+      "driver_recv_wall": "2026-10-26T05:37:55.696+00:00",
+      "probe_status": 400,
+      "probe_code": null,
+      "probe_latency_ms": 14.9,
+      "probe_send_wall": "2026-10-26T05:37:55.699+00:00",
+      "probe_recv_wall": "2026-10-26T05:37:55.714+00:00",
+      "probe_kind": "PASSED"
+    },
+    {
+      "cycle": 2,
+      "driver": "GET /api/payment/:orderNumber (53)",
+      "driver_status": 404,
+      "driver_latency_ms": 18.5,
+      "driver_recv_wall": "2026-10-26T05:37:55.733+00:00",
+      "probe_status": 400,
+      "probe_code": null,
+      "probe_latency_ms": 14.0,
+      "probe_send_wall": "2026-10-26T05:37:55.733+00:00",
+      "probe_recv_wall": "2026-10-26T05:37:55.747+00:00",
+      "probe_kind": "PASSED"
+    },
+    {
+      "cycle": 3,
+      "driver": "POST /api/coupons/apply (71)",
+      "driver_status": 404,
+      "driver_latency_ms": 22.9,
+      "driver_recv_wall": "2026-10-26T05:37:55.770+00:00",
+      "probe_status": 400,
+      "probe_code": null,
+      "probe_latency_ms": 23.0,
+      "probe_send_wall": "2026-10-26T05:37:55.770+00:00",
+      "probe_recv_wall": "2026-10-26T05:37:55.793+00:00",
+      "probe_kind": "PASSED"
+    },
+    {
+      "cycle": 4,
+      "driver": "POST /api/cart/items bogus (34)",
+      "driver_status": 404,
+      "driver_latency_ms": 27.6,
+      "driver_recv_wall": "2026-10-26T05:37:55.821+00:00",
+      "probe_status": 400,
+      "probe_code": null,
+      "probe_latency_ms": 17.2,
+      "probe_send_wall": "2026-10-26T05:37:55.821+00:00",
+      "probe_recv_wall": "2026-10-26T05:37:55.838+00:00",
+      "probe_kind": "PASSED"
+    },
+    {
+      "cycle": 5,
+      "driver": "GET /api/users/:id (20)",
+      "driver_status": 200,
+      "driver_latency_ms": 15.3,
+      "driver_recv_wall": "2026-10-26T05:37:55.854+00:00",
+      "probe_status": 400,
+      "probe_code": null,
+      "probe_latency_ms": 5.2,
+      "probe_send_wall": "2026-10-26T05:37:55.854+00:00",
+      "probe_recv_wall": "2026-10-26T05:37:55.859+00:00",
+      "probe_kind": "PASSED"
+    },
+    {
+      "cycle": 6,
+      "driver": "PUT /api/notifications/:notificationId/read (86)",
+      "driver_status": 404,
+      "driver_latency_ms": 12.5,
+      "driver_recv_wall": "2026-10-26T05:37:55.872+00:00",
+      "probe_status": 401,
+      "probe_code": "STEPUP_REQUIRED",
+      "probe_latency_ms": 25.4,
+      "probe_send_wall": "2026-10-26T05:37:55.872+00:00",
+      "probe_recv_wall": "2026-10-26T05:37:55.897+00:00",
+      "probe_kind": "BLOCKED"
+    }
+  ]
+}

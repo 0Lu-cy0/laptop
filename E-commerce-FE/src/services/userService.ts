@@ -71,4 +71,9 @@ export const userService = {
 		const response = await api.put(`/users/admin/users/${id}/status`, { status });
 		return response.data.data;
 	},
+
+	updateUserRole: async (id: string, role: string): Promise<User> => {
+		const response = await api.put(`/users/admin/users/${id}/role`, { role });
+		return response.data.data;
+	},
 };

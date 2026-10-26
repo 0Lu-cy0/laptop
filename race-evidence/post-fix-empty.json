@@ -1,0 +1,87 @@
+{
+  "account_email": "lista-race-202610260539336437@example.com",
+  "user_id": "70bcb24c-e011-4e78-81fa-073b28f96445",
+  "lsid": "5f1b238d-e955-4818-b6b2-18851a605e9e",
+  "probe": "empty",
+  "expect": "post-fix",
+  "cycles_run": 2,
+  "first_blocked_cycle": 2,
+  "candidate_cycle": 1,
+  "post401": [
+    {
+      "n": 1,
+      "status": 401,
+      "code": "STEPUP_REQUIRED",
+      "kind": "BLOCKED",
+      "latency_ms": 12.4
+    },
+    {
+      "n": 2,
+      "status": 401,
+      "code": "STEPUP_REQUIRED",
+      "kind": "BLOCKED",
+      "latency_ms": 11.8
+    },
+    {
+      "n": 3,
+      "status": 401,
+      "code": "STEPUP_REQUIRED",
+      "kind": "BLOCKED",
+      "latency_ms": 7.2
+    }
+  ],
+  "post401_all_blocked": true,
+  "confirmed_race_cycles": [],
+  "block_line": {
+    "ts": "2026-10-26T05:39:33.798Z",
+    "unix": 1792993173.798,
+    "type": "decision",
+    "user_id": "70bcb24c-e011-4e78-81fa-073b28f96445",
+    "role": "user",
+    "lsid": "5f1b238d-e955-4818-b6b2-18851a605e9e",
+    "method": "GET",
+    "endpoint": "/api/payment/:orderNumber",
+    "path": "/api/payment/LISTA-RACE-NO-ORDER",
+    "status": 404,
+    "scored": true,
+    "decision": "BLOCK",
+    "level": 2,
+    "s1": 0.9997427502338634,
+    "s2": 12.79319433371226,
+    "mode": "full",
+    "model_version": "cascade_v4.2-cal",
+    "sidecar_latency_ms": 16.669,
+    "session_id": "ses_315cf3d7717f",
+    "flag_set": true,
+    "latency_ms": 25
+  },
+  "verdict": "FIX_CONSISTENT",
+  "cycles": [
+    {
+      "cycle": 1,
+      "driver": "GET /api/orders/:orderId (42)",
+      "driver_status": 404,
+      "driver_latency_ms": 48.1,
+      "driver_recv_wall": "2026-10-26T05:39:33.724+00:00",
+      "probe_status": 400,
+      "probe_code": null,
+      "probe_latency_ms": 41.2,
+      "probe_send_wall": "2026-10-26T05:39:33.725+00:00",
+      "probe_recv_wall": "2026-10-26T05:39:33.766+00:00",
+      "probe_kind": "PASSED"
+    },
+    {
+      "cycle": 2,
+      "driver": "GET /api/payment/:orderNumber (53)",
+      "driver_status": 404,
+      "driver_latency_ms": 36.1,
+      "driver_recv_wall": "2026-10-26T05:39:33.802+00:00",
+      "probe_status": 401,
+      "probe_code": "STEPUP_REQUIRED",
+      "probe_latency_ms": 10.5,
+      "probe_send_wall": "2026-10-26T05:39:33.802+00:00",
+      "probe_recv_wall": "2026-10-26T05:39:33.813+00:00",
+      "probe_kind": "BLOCKED"
+    }
+  ]
+}

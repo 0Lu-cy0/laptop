@@ -1,5 +1,6 @@
 import AppDataSource from "../config/database";
 import { User } from "../entities/User";
+import { UserRole } from "../common/UserRole";
 import { Address } from "../entities/Address";
 import { Order, OrderStatus } from "../entities/Order";
 import { Review } from "../entities/Review";
@@ -399,6 +400,38 @@ class UserService {
 		}
 
 		user.accountStatus = status as any;
+		const saved = await this.userRepo.save(user);
+		// B2: ban phải thu hồi luôn phiên đang sống — tái dùng đúng cơ chế B3
+		// (bumpTokenVersion): mọi access/refresh token phát hành trước lúc ban
+		// mang tv cũ → middleware (auth.middleware.ts:29,63) và refresh
+		// (auth.service.ts:170) từ chối 401. Chỉ bump khi chuyển sang
+		// "blocked"; các trạng thái khác không đụng phiên bản token (login đã
+		// chặn blocked/inactive/pending bằng 403; unban thì lần đăng nhập sau
+		// lấy tv hiện tại nên dùng được bình thường).
+		// Thứ tự lưu-then-bump (như B3 changePassword): bump trước mà lưu lỗi
+		// thì phiên hợp lệ bị giết oan dù user chưa bị ban. Bump lỗi thì throw
+		// (không nuốt) để caller báo lỗi thay vì trả success giả — retry an
+		// toàn vì bump chỉ là incr (xem báo cáo B2).
+		if (status === "blocked") {
+			await bumpTokenVersion(userId);
+		}
+		// A18: không trả hash mật khẩu trong response admin.
+		const { password: _password, ...safeUser } = saved;
+		return safeUser;
+	}
+
+	async updateUserRole(userId: string, role: string) {
+		const user = await this.userRepo.findOneBy({ id: userId });
+		if (!user) throw new ApiException(ErrorCode.NOT_FOUND, "User not found");
+
+		// Tập giá trị lấy đúng từ enum của entity User (UserRole), không hard-code
+		// danh sách riêng — thêm role mới vào enum là endpoint tự nhận.
+		const validRoles = Object.values(UserRole);
+		if (!validRoles.includes(role as UserRole)) {
+			throw new ApiException(ErrorCode.BAD_REQUEST, "Invalid role");
+		}
+
+		user.role = role as UserRole;
 		const saved = await this.userRepo.save(user);
 		// A18: không trả hash mật khẩu trong response admin.
 		const { password: _password, ...safeUser } = saved;

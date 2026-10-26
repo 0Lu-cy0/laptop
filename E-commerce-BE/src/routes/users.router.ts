@@ -32,6 +32,7 @@ router.get("/reviews", asyncHandler(userController.getUserReviews));
 router.get("/admin/getAllUsers", asyncHandler(userController.getAllUsers));
 
 router.put("/admin/users/:id/status", asyncHandler(userController.updateUserStatus));
+router.put("/admin/users/:id/role", asyncHandler(userController.updateUserRole));
 
 router.get("/avatar/history", asyncHandler(userController.getAvatarHistory));
 

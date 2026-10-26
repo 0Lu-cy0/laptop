@@ -144,7 +144,7 @@ const MyReviewsPage: React.FC = () => {
 				productId: selectedProduct.productId,
 				...createData,
 			});
-			toast.success("Tạo đánh giá thành công! Đang chờ duyệt.");
+			toast.success("Tạo đánh giá thành công! Đánh giá của bạn đã được đăng.");
 			setCreateDialogOpen(false);
 			loadData();
 		} catch (error: any) {
