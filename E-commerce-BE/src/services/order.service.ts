@@ -297,7 +297,12 @@ export class OrderService {
 						cart.items.length === 1 ? cart.items[0]?.product?.name : `${cart.items.length} sản phẩm`,
 				};
 
-				await emailService.sendOrderConfirmation(user.email, emailOrderData);
+				// Non-blocking: checkout không chờ mail (mail treo từng chặn
+				// 120s); lỗi mail đã log bên trong sendOrderConfirmation, .catch
+				// này chỉ phòng trường hợp service throw trong tương lai.
+				emailService.sendOrderConfirmation(user.email, emailOrderData).catch((error) =>
+					console.error("Failed to send order confirmation email:", error),
+				);
 
 				await this.orderRepository.update(
 					{ id: savedOrder.id },
@@ -471,7 +476,12 @@ export class OrderService {
 					productName: product.name,
 				};
 
-				await emailService.sendOrderConfirmation(user.email, emailOrderData);
+				// Non-blocking: checkout không chờ mail (mail treo từng chặn
+				// 120s); lỗi mail đã log bên trong sendOrderConfirmation, .catch
+				// này chỉ phòng trường hợp service throw trong tương lai.
+				emailService.sendOrderConfirmation(user.email, emailOrderData).catch((error) =>
+					console.error("Failed to send order confirmation email:", error),
+				);
 
 				await this.orderRepository.update(
 					{ id: savedOrder.id },
@@ -691,7 +701,12 @@ export class OrderService {
 							: `${selectedItems.length} sản phẩm`,
 				};
 
-				await emailService.sendOrderConfirmation(user.email, emailOrderData);
+				// Non-blocking: checkout không chờ mail (mail treo từng chặn
+				// 120s); lỗi mail đã log bên trong sendOrderConfirmation, .catch
+				// này chỉ phòng trường hợp service throw trong tương lai.
+				emailService.sendOrderConfirmation(user.email, emailOrderData).catch((error) =>
+					console.error("Failed to send order confirmation email:", error),
+				);
 				await this.orderRepository.update(
 					{ id: savedOrder.id },
 					{ emailSent: true, emailSentAt: new Date() },

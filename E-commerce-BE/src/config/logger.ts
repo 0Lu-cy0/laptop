@@ -9,12 +9,13 @@ const logger = winston.createLogger({
 	],
 });
 
-if (process.env.NODE_ENV !== "production") {
-	logger.add(
-		new winston.transports.Console({
-			format: winston.format.simple(),
-		})
-	);
-}
+// Console luôn bật (kể cả production) để lỗi — trong đó có lỗi mail —
+// ra stdout/stderr và đọc được từ dashboard Render, thay vì chỉ nằm
+// trong file error.log/combined.log trên đĩa.
+logger.add(
+	new winston.transports.Console({
+		format: winston.format.simple(),
+	})
+);
 
 export { logger };

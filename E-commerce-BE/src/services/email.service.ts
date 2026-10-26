@@ -8,8 +8,18 @@ class EmailService {
 	private transporter;
 
 	constructor() {
+		// SMTP tường minh qua 587 + STARTTLS (thay cho service gmail mặc
+		// định cổng 465): cổng 465 từng treo tới timeout 120s từ Render.
+		// Timeout tường minh để downstream treo thì fail nhanh thay vì
+		// chặn request 120 giây. Auth và message lỗi client giữ nguyên.
 		this.transporter = nodemailer.createTransport({
-			service: "gmail",
+			host: "smtp.gmail.com",
+			port: 587,
+			secure: false,
+			requireTLS: true,
+			connectionTimeout: 15000,
+			greetingTimeout: 10000,
+			socketTimeout: 30000,
 			auth: {
 				user: process.env.MAIL_USER,
 				pass: process.env.MAIL_PASSWORD,

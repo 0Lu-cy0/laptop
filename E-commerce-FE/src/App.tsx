@@ -15,6 +15,7 @@ import ProductDetailPage from "./pages/user/ProductDetailPage";
 import LoginPage from "./pages/auth/LoginPage";
 import RegisterPage from "./pages/auth/RegisterPage";
 import ForgotPasswordPage from "./pages/auth/ForgotPasswordPage";
+import ResetPasswordPage from "./pages/auth/ResetPasswordPage";
 import CartPage from "./pages/user/CartPage";
 import CheckoutPage from "./pages/user/CheckoutPage";
 import OrderSuccessPage from "./pages/user/OrderSuccessPage";
@@ -120,6 +121,7 @@ const App: React.FC = () => {
 								<Route path="/login" element={<LoginPage />} />
 								<Route path="/register" element={<RegisterPage />} />
 								<Route path="/forgot-password" element={<ForgotPasswordPage />} />
+								<Route path="/reset-password" element={<ResetPasswordPage />} />
 
 								<Route
 									path="/cart"

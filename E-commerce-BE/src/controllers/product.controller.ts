@@ -52,6 +52,16 @@ export const getAllProducts = async (req: Request, res: Response) => {
 		includeAllStatuses: includeAllStatuses === "true" ? true : undefined,
 	};
 
+	// Whitelist sortField: service nội suy trực tiếp product.${sort.field}
+	// nên field lạ gây lỗi DB rồi 500. Chỉ 6 field của ProductSort được
+	// chấp nhận; field lạ trả 400 rõ ràng, tham số hợp lệ không đổi.
+	const SORT_FIELDS = ["name", "price", "createdAt", "rating", "sold", "viewCount"] as const;
+	if (!SORT_FIELDS.includes(sortField as (typeof SORT_FIELDS)[number])) {
+		return res.status(400).json(
+			ApiResponse.error("sortField không hợp lệ. Các giá trị hỗ trợ: name, price, createdAt, rating, sold, viewCount"),
+		);
+	}
+
 	const sort: ProductSort = {
 		field: sortField as ProductSort["field"],
 		order: sortOrder as ProductSort["order"],

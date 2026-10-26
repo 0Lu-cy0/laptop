@@ -1,11 +1,14 @@
 import 'reflect-metadata';
-import http from 'http';
-import app from './app';
 import dotenv from 'dotenv';
+import http from 'http';
+
+// dotenv.config() PHẢI chạy trước mọi import app (TS CommonJS giữ đúng
+// thứ tự require): trước đây config() chạy sau khi app đã import xong
+// nên .env local không kịp nạp cho cloudinary.config() lúc import.
+dotenv.config();
+import app from './app';
 import AppDataSource from './config/database';
 import { startOrderExpirySweep } from './services/orderExpiry.service';
-
-dotenv.config();
 
 const PORT = parseInt(process.env.PORT || '3052', 10);
 AppDataSource.initialize()

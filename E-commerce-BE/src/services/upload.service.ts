@@ -10,6 +10,18 @@ cloudinary.config({
 	api_secret: process.env.CLOUDINARY_API_SECRET,
 });
 
+// Kiểm tra boot-time: thiếu biến thì log rõ ràng lúc khởi động để
+// lần upload đầu tiên không phải nhận 500 chung chung mới biết.
+// Chỉ log, KHÔNG crash boot — app vẫn chạy, upload sẽ 500 khi gọi tới.
+const missingCloudinaryVars = ["CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET"].filter(
+	(name) => !process.env[name],
+);
+if (missingCloudinaryVars.length > 0) {
+	console.error(
+		`[upload] Thiếu biến môi trường Cloudinary: ${missingCloudinaryVars.join(", ")} — upload ảnh sẽ thất bại cho tới khi cấu hình đủ.`,
+	);
+}
+
 interface UploadConfig {
 	folder: string;
 	transformation: readonly any[];

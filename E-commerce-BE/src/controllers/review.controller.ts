@@ -17,6 +17,16 @@ class ReviewController {
 				throw new ApiException(ErrorCode.UNAUTHORIZED, "User not authenticated");
 			}
 
+		if (req.is("multipart/*")) {
+			// Route review không có multer, chỉ nhận URL ảnh qua JSON.
+			// Multipart (kể cả kèm file field images) trả 400 rõ ràng
+			// thay vì rơi xuống service rồi 500.
+			throw new ApiException(
+				ErrorCode.BAD_REQUEST,
+				"Đánh giá chỉ nhận URL hình ảnh qua JSON (trường images), không nhận file đính kèm. Vui lòng gửi đánh giá dạng JSON.",
+			);
+		}
+
 			const review = await this.reviewService.createReview(userId, req.body);
 
 			res.status(201).json(ApiResponse.success(review, "Tạo đánh giá thành công. Đánh giá của bạn đã được đăng."));
@@ -34,6 +44,16 @@ class ReviewController {
 			if (!userId) {
 				throw new ApiException(ErrorCode.UNAUTHORIZED, "User not authenticated");
 			}
+
+		if (req.is("multipart/*")) {
+			// Route review không có multer, chỉ nhận URL ảnh qua JSON.
+			// Multipart (kể cả kèm file field images) trả 400 rõ ràng
+			// thay vì rơi xuống service rồi 500.
+			throw new ApiException(
+				ErrorCode.BAD_REQUEST,
+				"Đánh giá chỉ nhận URL hình ảnh qua JSON (trường images), không nhận file đính kèm. Vui lòng gửi đánh giá dạng JSON.",
+			);
+		}
 
 			const review = await this.reviewService.updateReview(userId, id, req.body);
 
