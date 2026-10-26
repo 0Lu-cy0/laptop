@@ -46,12 +46,12 @@ class NotificationService {
 	}
 
 	async markAsRead(id: string): Promise<NotificationItem> {
-		const response = await api.put(`/notifications/${id}/read`);
+		const response = await api.put(`/notifications/${id}/read`, {});
 		return response.data.data;
 	}
 
 	async markAllAsRead(): Promise<void> {
-		await api.put("/notifications/mark-all-read");
+		await api.put("/notifications/mark-all-read", {});
 	}
 
 	async deleteNotification(id: string): Promise<void> {

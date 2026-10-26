@@ -65,9 +65,11 @@ export class WishlistService {
 			where: { userId, productId },
 		});
 
-		if (item) {
-			await this.wishlistRepository.remove(item);
+		if (!item) {
+			throw new ApiException(ErrorCode.NOT_FOUND, "Product not in wishlist");
 		}
+
+		await this.wishlistRepository.remove(item);
 
 		return this.getWishlist(userId);
 	}
