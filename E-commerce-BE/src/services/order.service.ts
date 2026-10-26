@@ -1111,12 +1111,18 @@ export class OrderService {
 			);
 
 			if (order.user?.email) {
-				await emailService.sendOrderCancellationEmail(order.user.email, {
+				// Non-blocking: hủy đơn không chờ mail (mail treo từng chặn
+				// 120s, nay 15s); lỗi mail đã log bên trong
+				// sendOrderCancellationEmail, .catch này chỉ phòng trường
+				// hợp service throw trong tương lai.
+				emailService.sendOrderCancellationEmail(order.user.email, {
 					orderNumber: order.orderNumber,
 					customerName: order.customerName,
 					reason: reason,
 					totalAmount: order.totalAmount,
-				});
+				}).catch((error) =>
+					console.error("Failed to send cancellation email:", error),
+				);
 			}
 		} catch (error) {
 			console.error("Failed to send cancellation notification:", error);

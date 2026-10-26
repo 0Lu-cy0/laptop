@@ -62,6 +62,17 @@ export const getAllProducts = async (req: Request, res: Response) => {
 		);
 	}
 
+	// Whitelist sortOrder: service truyền trực tiếp sort.order vào
+	// TypeORM orderBy nên giá trị lạ gây lỗi DB rồi 500. Chỉ ASC/DESC
+	// (đúng ProductSort["order"] và đúng 2 lựa chọn FE gửi) được chấp
+	// nhận; giá trị lạ trả 400 rõ ràng, tham số hợp lệ không đổi.
+	const SORT_ORDERS = ["ASC", "DESC"] as const;
+	if (!SORT_ORDERS.includes(sortOrder as (typeof SORT_ORDERS)[number])) {
+		return res.status(400).json(
+			ApiResponse.error("sortOrder không hợp lệ. Các giá trị hỗ trợ: ASC, DESC"),
+		);
+	}
+
 	const sort: ProductSort = {
 		field: sortField as ProductSort["field"],
 		order: sortOrder as ProductSort["order"],
