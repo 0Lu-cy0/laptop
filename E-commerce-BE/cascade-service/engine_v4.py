@@ -61,7 +61,7 @@ from loaders import (
     encode_window, tier1_score, tier2_score,
 )
 
-MODEL_VERSION = "cascade_v4.2-cal"
+MODEL_VERSION = "cascade_v7.0"
 SESSION_GAP_SECONDS = 1800
 MIN_REQ = 3
 
