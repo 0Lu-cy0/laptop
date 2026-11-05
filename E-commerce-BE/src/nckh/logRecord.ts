@@ -15,6 +15,7 @@ export interface LogRecord {
 	method: string;
 	path: string;
 	endpoint: string;
+	params: Record<string, string>;
 	status: number;
 	duration_ms: number;
 	ip: string;
@@ -46,6 +47,59 @@ export function deviceOf(ua: string): string {
 const UUID_SEGMENT_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MALFORMED_UUID_SEGMENT_RE = /^[0-9a-f]{2,}(?:-[0-9a-f]{2,}){2,}$/i;
 const ALNUM_ID_SEGMENT_RE = /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z0-9]{6,}$/;
+
+// log_param (2026-11-06, DESIGN_log_param.md §1): allowlist ghi giá trị path param
+// vào log. Chỉ 10 endpoint đã chấm có path param. Nguồn: căn fullPath thật với
+// template endpoint đã resolve (ca hai đã có sẵn trong record). Không dùng
+// req.params — xem DESIGN §2 (router.use(authMiddleware) làm req.params rỗng khi
+// 401 trước khi route match). Không bao giờ đọc body / query / header / cookie.
+const SCORED_PARAM_ENDPOINTS: Record<string, string[]> = {
+	"GET /api/users/:id": ["id"],
+	"PUT /api/users/addresses/:id": ["id"],
+	"GET /api/orders/:orderId": ["orderId"],
+	"PUT /api/orders/:orderId/cancel": ["orderId"],
+	"PUT /api/orders/:orderId/shipping-address": ["orderId"],
+	"GET /api/payment/:orderNumber": ["orderNumber"],
+	"PUT /api/reviews/:id": ["id"],
+	"DELETE /api/reviews/:id": ["id"],
+	"PUT /api/notifications/:notificationId/read": ["notificationId"],
+	"DELETE /api/notifications/:notificationId": ["notificationId"],
+};
+const ALLOWED_PARAM_NAMES = new Set(["id", "orderId", "orderNumber", "notificationId"]);
+const PARAM_VALUE_MAX_LEN = 64;
+
+function isIdLikeParamValue(v: string): boolean {
+	if (!v || v.length > PARAM_VALUE_MAX_LEN) return false;
+	if (UUID_SEGMENT_RE.test(v)) return true;
+	if (/^\d+$/.test(v)) return true;
+	if (MALFORMED_UUID_SEGMENT_RE.test(v) && /\d/.test(v)) return true;
+	if (ALNUM_ID_SEGMENT_RE.test(v)) return true;
+	return false;
+}
+
+export function extractParams(req: Request, endpoint: string): Record<string, string> {
+	const allowed = SCORED_PARAM_ENDPOINTS[`${req.method} ${endpoint}`];
+	if (!allowed) return {};
+	// Căn fullPath thật với template endpoint (cả hai đã có sẵn trong record).
+	// Khong dung req.params: voi router dung router.use(authMiddleware) (users /
+	// orders / notifications), request chua xac thuc bi 401 truoc khi route match
+	// nen req.params rong — trong khi endpoint van resolve dung tu endpoint_map.
+	const fullPath = (req.originalUrl || req.path || "").split("?")[0].replace(/\/+$/, "") || "/";
+	const templateSegs = endpoint.split("/");
+	const pathSegs = fullPath.split("/");
+	if (templateSegs.length !== pathSegs.length) return {};
+	const out: Record<string, string> = {};
+	for (let i = 0; i < templateSegs.length; i++) {
+		const t = templateSegs[i];
+		if (!t.startsWith(":")) continue;
+		const name = t.slice(1);
+		if (!ALLOWED_PARAM_NAMES.has(name)) continue;
+		if (!allowed.includes(name)) continue;
+		const v = pathSegs[i];
+		if (isIdLikeParamValue(v)) out[name] = v;
+	}
+	return out;
+}
 
 export function maskPath(p: string): string {
 	return p
@@ -243,6 +297,7 @@ export async function buildLogRecord(req: Request, res: Response): Promise<LogRe
 		method: req.method,
 		path: ctx.fullPath,
 		endpoint,
+		params: extractParams(req, endpoint),
 		status: res.statusCode,
 		duration_ms: Date.now() - ctx.start,
 		ip: String(ipRaw).split(",")[0].trim(),
