@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import fs from "fs";
 import path from "path";
 import { buildLogRecord } from "../nckh/logRecord";
-import { setStepupFlag } from "./stepupGate";
+import { recordFlaggedSession } from "./stepupGate";
 
 const SIDECAR_URL = (process.env.NCKH_SIDECAR_URL || "http://127.0.0.1:8123").replace(/\/+$/, "");
 const SIDECAR_TIMEOUT_MS = 2000;
@@ -150,7 +150,7 @@ async function handleFinished(req: Request, res: Response): Promise<void> {
 				line.flag_error = "flag_skipped_no_user";
 			} else {
 				try {
-					await setStepupFlag(userId, String(sd.session_id || ""), {
+					await recordFlaggedSession(userId, String(sd.session_id || ""), {
 						user_id: userId,
 						session_id: String(sd.session_id || ""),
 						s1: String(sd.s1 ?? ""),
@@ -182,15 +182,17 @@ async function handleFinished(req: Request, res: Response): Promise<void> {
 export const cascadeScoring = (req: Request, res: Response, next: NextFunction) => {
 	// [listA-race] Dong bo hoa scoring truoc khi response flush.
 	// Truoc day: res.on("finish") -> void handleFinished() — scoring va ghi
-	// co Redis chi chay SAU KHI response da tra ve client, nen request ke
-	// tiep (dau do buy-now/change-password) doc co truoc khi co duoc ghi
-	// -> lot gate du phien da bi BLOCK (tai hien: dau do 201 trong cua so
-	// [BLOCK_ts - latency, BLOCK_ts) cua decisions log).
+	// log chi chay SAU KHI response da tra ve client, nen request ke tiep
+	// (dau do buy-now/change-password) co the chay truoc khi decision duoc
+	// ghi (tai hien: dau do 201 trong cua so [BLOCK_ts - latency, BLOCK_ts)
+	// cua decisions log).
 	// Nay: boc res.end — handler van chay binh thuong, nhung flush that
 	// (originalEnd, giu nguyen compression) chi xay ra SAU KHI handleFinished
-	// xong, tuc la sau khi setStepupFlag (neu BLOCK) da ghi xong vao Redis.
-	// He qua: response thuong phai doi them 1 vong sidecar (xem bao cao),
-	// nhung gate cua request ke tiep luon thay co neu phien vua bi BLOCK.
+	// xong, tuc la sau khi decision da ghi xong vao decisions log.
+	// [2026-11-06] Ly do goc (dam bao gate request ke tiep thay co step-up
+	// neu phien vua bi BLOCK) khong con: BLOCK khong dat co step-up nua
+	// (cascade chi danh gia, xem stepupGate.ts). Giu boc de decision log
+	// luon duoc ghi truoc khi response tra ve.
 	let scored = false;
 	const runOnce = async (): Promise<void> => {
 		if (scored) return;

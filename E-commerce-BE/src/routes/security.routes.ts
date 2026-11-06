@@ -156,15 +156,15 @@ async function listFlagged(): Promise<{
 		}
 		backfillFromDecisions(all);
 		// C4: hash chi tiet nckh:flagged:<sid> chi song 24h (TTL dat trong
-		// setStepupFlag) trong khi set nckh:flagged_sessions khong co TTL,
+		// recordFlaggedSession) trong khi set nckh:flagged_sessions khong co TTL,
 		// nen phien cu thanh "ma": sid con trong set nhung hash da het han,
-		// khong dinh danh duoc user de unflag/ban. Co stepup cua user do
-		// (nckh:stepup:<userId>) cung het han cung moc 24h nen cac phien ma
-		// nay khong con bi cong chan nua. Sau backfill tu decisions log ma
+		// khong dinh danh duoc user de unflag/ban. [2026-11-06] Khong con co
+		// step-up: BLOCK khong chan request nao, phien ma chi la ban ghi mo.
+		// Sau backfill tu decisions log ma
 		// van khong co user_id thi loai khoi danh sach va don khoi set;
 		// so phien ma da don duoc tra ve trong response (orphaned_pruned)
 		// thay vi am tham bien mat.
-		// Chong race: pipeline cua setStepupFlag ghi sadd truoc hset, nen
+		// Chong race: pipeline cua recordFlaggedSession ghi sadd truoc hset, nen
 		// doc lai hash lan hai ngay truoc khi don — sid nao vua duoc ghi
 		// hash xong se duoc giu lai thay vi bi don nham.
 		const sessions: FlaggedSession[] = [];

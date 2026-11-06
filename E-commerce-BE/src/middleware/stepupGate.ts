@@ -18,7 +18,13 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 	]);
 }
 
-export async function setStepupFlag(
+// [2026-11-06] Cascade chi la bang danh gia (user chot 19/10, Panel V1.2):
+// BLOCK chi ghi lai phien bi gan co cho admin doi soat thu cong, KHONG dat
+// co step-up (khong bat nhap lai mat khau). Ham cu setStepupFlag vua dat co
+// vua ghi flagged-session; nay chi con phan ghi. Co step-up
+// (nckh:stepup:<userId>) khong con duoc set o bat cu dau — stepupGate chi
+// kich hoat khi co ton tai nen tro thanh dead code cho toi khi duoc don.
+export async function recordFlaggedSession(
 	userId: string,
 	sessionId: string,
 	detail: Record<string, string>,
@@ -29,7 +35,6 @@ export async function setStepupFlag(
 		if (value !== "") cleanedDetail[key] = value;
 	}
 	const pipeline = redis.pipeline();
-	pipeline.set(stepupFlagKey(userId), sessionId, "EX", STEPUP_FLAG_TTL_SEC);
 	pipeline.sadd(flaggedSessionsKey(), sessionId);
 	pipeline.hset(flaggedDetailKey(sessionId), cleanedDetail);
 	pipeline.expire(flaggedDetailKey(sessionId), STEPUP_FLAG_TTL_SEC);
