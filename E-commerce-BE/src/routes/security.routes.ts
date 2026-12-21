@@ -34,6 +34,7 @@ interface FlaggedSession {
 	level: string | null;
 	endpoint: string | null;
 	ts: string | null;
+	features: Record<string, number> | string | null;
 }
 
 interface CascadeThresholds {
@@ -78,7 +79,7 @@ function writeAuditLine(obj: Record<string, unknown>): void {
 
 function backfillFromDecisions(sessions: FlaggedSession[]): void {
 	const incomplete = sessions.filter(
-		(s) => !s.user_id || s.s1 === null || s.s2 === null || !s.level || !s.endpoint || !s.ts,
+		(s) => !s.user_id || s.s1 === null || s.s2 === null || !s.level || !s.endpoint || !s.ts || !s.features,
 	);
 	if (incomplete.length === 0) return;
 	const byId = new Map(incomplete.map((s) => [s.session_id, s]));
@@ -93,6 +94,7 @@ function backfillFromDecisions(sessions: FlaggedSession[]): void {
 			if (!target.endpoint && d.endpoint) target.endpoint = String(d.endpoint);
 			if (!target.ts && d.ts) target.ts = String(d.ts);
 			if (!target.level) target.level = normalizeLevel(d.level ?? d.decision);
+			if (!target.features && d.features) target.features = d.features;
 			if ((target.s1 === null || target.s2 === null) && d.s1 != null && d.s2 != null) {
 				const s1 = Number(d.s1);
 				const s2 = Number(d.s2);
@@ -152,6 +154,7 @@ async function listFlagged(): Promise<{
 				level: normalizeLevel(h.level),
 				endpoint: h.endpoint || null,
 				ts: h.ts || null,
+				features: h.features || null,
 			});
 		}
 		backfillFromDecisions(all);
@@ -217,6 +220,7 @@ async function listFlagged(): Promise<{
 					level: normalizeLevel(d.level ?? "BLOCK"),
 					endpoint: d.endpoint ?? null,
 					ts: d.ts ?? null,
+					features: d.features ?? null,
 				});
 			} catch {
 			}
