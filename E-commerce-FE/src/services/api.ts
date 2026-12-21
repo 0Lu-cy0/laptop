@@ -39,6 +39,28 @@ const rememberReturnTo = () => {
 };
 
 
+// Trang can dang nhap: chi chuyen huong /login khi dang o cac trang nay.
+// Khach chua dang nhap duyet trang cong khai (trang chu, san pham...) khong bi
+// day sang /login chi vi yeu cau kiem tra ho so luc khoi dong tra 401.
+const PROTECTED_PATH_PREFIXES = [
+	"/admin",
+	"/profile",
+	"/cart",
+	"/checkout",
+	"/orders",
+	"/order-success",
+	"/order-failed",
+	"/addresses",
+	"/my-reviews",
+	"/wishlist",
+];
+
+const isProtectedPath = (pathname: string): boolean =>
+	PROTECTED_PATH_PREFIXES.some(
+		(prefix) => pathname === prefix || pathname.startsWith(prefix + "/"),
+	);
+
+
 api.interceptors.response.use(
 	(response) => response,
 	async (error: AxiosError) => {
@@ -101,11 +123,7 @@ api.interceptors.response.use(
 				isRefreshing = false;
 
 				
-				if (
-					!window.location.pathname.includes("/login") &&
-					!window.location.pathname.includes("/register") &&
-					!window.location.pathname.includes("/forgot-password")
-				) {
+				if (isProtectedPath(window.location.pathname)) {
 					console.error("Failed to refresh token, redirecting to login...");
 					rememberReturnTo();
 					window.location.href = "/login";
