@@ -138,6 +138,9 @@ const CheckoutPage: React.FC = () => {
 	const [selectedProvince, setSelectedProvince] = useState<AdminProvince | null>(null);
 	const [selectedWard, setSelectedWard] = useState<AdminWard | null>(null);
 	const [locationError, setLocationError] = useState("");
+	// Nguồn của số điện thoại đang điền sẵn để hiển thị rõ cho người dùng:
+	// hồ sơ đăng ký, địa chỉ mặc định, hoặc null khi tự nhập/sửa tay.
+	const [phoneSource, setPhoneSource] = useState<"profile" | "address" | null>(null);
 	const submittingRef = useRef(false);
 
 	const { cart, selectedItems, getSelectedTotalPrice, refreshCart, restoreSelectedItems } =
@@ -167,6 +170,7 @@ const CheckoutPage: React.FC = () => {
 		handleSubmit,
 		watch,
 		setValue,
+		getValues,
 		reset,
 		formState: { errors, isDirty },
 	} = useForm<CheckoutFormData>({
@@ -215,6 +219,23 @@ const CheckoutPage: React.FC = () => {
 	};
 
 	
+	// Tự điền họ tên + số điện thoại từ hồ sơ đăng ký để người dùng không
+	// phải nhập lại. Địa chỉ mặc định (nếu có) nạp sau sẽ ghi đè và đổi
+	// nguồn hiển thị. Không ghi đè nội dung người dùng đã sửa tay và không
+	// đụng vào nháp checkout đang chờ khôi phục.
+	useEffect(() => {
+		if (initialDraftRef.current || userEditedRef.current || !user) {
+			return;
+		}
+		if (!getValues("name") && user.fullName) {
+			setValue("name", user.fullName);
+		}
+		if (!getValues("phone") && user.phoneNumber) {
+			setValue("phone", user.phoneNumber);
+			setPhoneSource("profile");
+		}
+	}, [user, getValues, setValue]);
+
 	useEffect(() => {
 		// Có nháp chờ khôi phục thì địa chỉ mặc định không được ghi đè lên nháp.
 		if (initialDraftRef.current) {
@@ -226,6 +247,7 @@ const CheckoutPage: React.FC = () => {
 				if (defaultAddress && !userEditedRef.current) {
 					setValue("name", defaultAddress.recipientName);
 					setValue("phone", defaultAddress.recipientPhone);
+					setPhoneSource("address");
 					setValue("street", defaultAddress.streetAddress);
 					const location = resolveLocation(
 						(defaultAddress as any).provinceCode ?? null,
@@ -660,11 +682,21 @@ const CheckoutPage: React.FC = () => {
 									</Grid>
 									<Grid item xs={12} sm={6}>
 										<TextField
-											{...register("phone", { required: "Số điện thoại là bắt buộc" })}
+											{...register("phone", {
+												required: "Số điện thoại là bắt buộc",
+												onChange: () => setPhoneSource(null),
+											})}
 											fullWidth
 											label="Số điện thoại"
 											error={!!errors.phone}
-											helperText={errors.phone?.message}
+											helperText={
+											errors.phone?.message ||
+											(phoneSource === "profile"
+												? "Số điện thoại từ hồ sơ của bạn. Sửa trực tiếp nếu muốn dùng số khác."
+												: phoneSource === "address"
+													? "Số điện thoại từ địa chỉ mặc định. Sửa trực tiếp nếu muốn dùng số khác."
+													: undefined)
+											}
 										/>
 									</Grid>
 									<Grid item xs={12}>
