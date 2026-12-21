@@ -6,6 +6,7 @@ export interface FlaggedSession {
 	s2: number | null;
 	level: "SAFE" | "WARN" | "BLOCK" | "ERROR";
 	endpoint: string;
+	method?: string;
 	ts: string;
 }
 
@@ -18,6 +19,9 @@ export interface DecisionRow {
 	decision?: string;
 	endpoint?: string;
 	ts?: string;
+	method?: string;
+	reason?: string | null;
+	scored?: boolean;
 	mode?: string;
 	model_version?: string;
 }

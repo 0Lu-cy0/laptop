@@ -61,9 +61,6 @@ const levelChipColor = (level?: string): "success" | "warning" | "error" | "defa
 	}
 };
 
-const formatScore = (v: number | null | undefined): string =>
-	typeof v === "number" && Number.isFinite(v) ? v.toFixed(4) : "—";
-
 interface CascadeThresholds {
 	mode: string;
 	t2_low: number | null;
@@ -71,9 +68,6 @@ interface CascadeThresholds {
 	t2_high_first: number | null;
 	streak_m: number | null;
 }
-
-const formatThreshold = (v: number | null | undefined): string =>
-	typeof v === "number" && Number.isFinite(v) ? v.toFixed(2) : "—";
 
 const formatTime = (ts?: string): string => {
 	if (!ts) return "—";
@@ -85,9 +79,9 @@ const truncateId = (id: string, n = 12): string =>
 	id && id.length > n ? `${id.slice(0, n)}…` : id || "—";
 
 const S1_EXPLAIN =
-	"Điểm bất thường Tier-1 (Isolation Forest) trên 8 đặc trưng tổng hợp của cửa sổ, thang 0–1, càng gần 1 càng bất thường.";
+	"Tầng 1 Isolation Forest nhìn tổng thể hành vi trong cửa sổ gần nhất, điểm s1 từ 0 đến 1, càng gần 1 càng bất thường. Chỉ khi s1 gần như chạm 1 tầng này mới tự đẩy lên gắn cờ chặn.";
 const S2_EXPLAIN =
-	"Sai số tái cấu trúc Tier-2 (LSTM-AE) trên chuỗi endpoint của cửa sổ, càng lớn càng khác hành vi bình thường; được so với ngưỡng WARN/BLOCK ở dòng tham chiếu.";
+	"Tầng 2 LSTM nhìn thứ tự các hành động, điểm bất thường s2 càng lớn càng khác hành vi mua hàng bình thường. Dưới 3,19 là được qua, từ 3,19 đến dưới 3,82 là cần chú ý, từ 3,82 là bị gắn cờ chặn.";
 
 const decisionLabel = (d: DecisionRow): string => {
 	const raw =
@@ -115,23 +109,213 @@ const levelDotColor = (level: string): string => {
 };
 
 const LEVEL_DESCRIPTIONS: { level: string; text: string }[] = [
-	{ level: "SAFE", text: "Cửa sổ bình thường, điểm dưới dải cảnh báo, không hành động." },
-	{ level: "WARN", text: "Cửa sổ lệch ở mức cảnh báo, chưa chặn nhưng được tính vào chuỗi streak." },
+	{ level: "SAFE", text: "Được qua: hành vi giống khách mua hàng bình thường, không cần admin làm gì." },
+	{ level: "WARN", text: "Cần chú ý: hành vi hơi lệch bình thường, chưa gắn cờ chặn, nhưng lặp lại nhiều lần liên tiếp sẽ thành gắn cờ chặn." },
 	{
 		level: "BLOCK",
-		text: "Vượt ngưỡng chặn hoặc đủ chuỗi WARN liên tiếp: phiên bị gắn cờ step-up, thao tác nhạy cảm phải xác thực lại.",
+		text: "Bị gắn cờ chặn: phiên được gắn cờ cho admin xem và xử lý thủ công. Hệ thống không tự khóa phiên, không tự đăng xuất, không tự ban.",
 	},
-	{ level: "SKIPPED", text: "Không thuộc tập chấm điểm, chỉ ghi log." },
+	{ level: "SKIPPED", text: "Không chấm: hành động ngoài tập được chấm, phiên admin hoặc khách chưa đăng nhập, chỉ ghi log." },
 ];
 
 const COLUMN_DESCRIPTIONS: { term: string; text: string }[] = [
-	{ term: "s1", text: S1_EXPLAIN },
-	{ term: "s2", text: S2_EXPLAIN },
-	{ term: "Mức", text: "Nhãn quyết định cuối cùng của cửa sổ." },
+	{ term: "Tầng 1 · Isolation Forest (s1)", text: S1_EXPLAIN },
+	{ term: "Tầng 2 · LSTM (s2)", text: S2_EXPLAIN },
+	{ term: "Cascade kết hợp", text: "Kết luận cuối sau khi kết hợp hai tầng: được qua, cần chú ý hoặc bị gắn cờ chặn cho admin xử lý thủ công." },
 	{ term: "Phiên", text: "Mã phiên hành vi do engine theo dõi, gắn với một người dùng sau đăng nhập." },
-	{ term: "Endpoint", text: "API mà request kích hoạt quyết định đã gọi tới." },
+	{ term: "Hành động", text: "Việc người dùng vừa làm trên shop, viết bằng tiếng Việt. Dòng nhỏ bên dưới là đường dẫn kỹ thuật để tra cứu khi cần." },
 	{ term: "Thời gian", text: "Thời điểm hệ thống ghi lại quyết định." },
 ];
+
+
+const ENDPOINT_LABELS: Record<string, string> = {
+	"PUT /api/users/update-profile": "Sửa hồ sơ cá nhân",
+	"PUT /api/users/change-password": "Đổi mật khẩu",
+	"POST /api/users/addresses": "Thêm địa chỉ giao hàng",
+	"PUT /api/users/addresses/:id": "Sửa địa chỉ giao hàng",
+	"DELETE /api/users/addresses/:id": "Xóa địa chỉ giao hàng",
+	"GET /api/users/:id": "Xem thông tin người dùng",
+	"POST /api/cart/items": "Thêm vào giỏ hàng",
+	"POST /api/cart/items/bulk": "Thêm nhiều sản phẩm vào giỏ",
+	"POST /api/orders/buy-now": "Mua ngay",
+	"POST /api/orders/from-selected-items": "Tạo đơn từ giỏ hàng",
+	"GET /api/orders/:orderId": "Xem chi tiết đơn hàng",
+	"PUT /api/orders/:orderId/cancel": "Hủy đơn hàng",
+	"PUT /api/orders/:orderId/shipping-address": "Đổi địa chỉ giao của đơn",
+	"POST /api/payment": "Thanh toán đơn hàng",
+	"GET /api/payment/:orderNumber": "Xem thanh toán của đơn",
+	"POST /api/payment/momo/create": "Tạo thanh toán MoMo",
+	"GET /api/payment/confirm-from-return": "Xác nhận thanh toán khi quay lại",
+	"POST /api/coupons/apply": "Áp mã giảm giá",
+	"POST /api/coupons/remove": "Gỡ mã giảm giá",
+	"POST /api/reviews": "Đánh giá sản phẩm",
+	"PUT /api/reviews/:id": "Sửa đánh giá sản phẩm",
+	"DELETE /api/reviews/:id": "Xóa đánh giá sản phẩm",
+	"PUT /api/notifications/:notificationId/read": "Đánh dấu thông báo đã đọc",
+	"DELETE /api/notifications/:notificationId": "Xóa thông báo",
+	"GET /": "Vào trang chủ",
+	"GET /favicon.ico": "Tải biểu tượng trang",
+	"GET /api/products": "Xem danh sách sản phẩm",
+	"GET /api/products/:id": "Xem chi tiết sản phẩm",
+	"GET /api/categories": "Xem danh mục sản phẩm",
+	"GET /api/notifications": "Xem thông báo",
+	"GET /api/notifications/stats": "Đếm thông báo chưa đọc",
+	"GET /api/store-locations/main": "Xem thông tin cửa hàng",
+	"POST /api/auth/v1/login": "Đăng nhập",
+	"POST /api/auth/v1/register": "Đăng ký tài khoản",
+	"POST /api/auth/v1/logout": "Đăng xuất",
+	"POST /api/auth/v1/refresh": "Làm mới phiên đăng nhập",
+	"GET /api/users/myprofile": "Kiểm tra hồ sơ của tôi",
+	"GET /api/orders/my-orders": "Xem đơn hàng của tôi",
+	"GET /api/cart": "Xem giỏ hàng",
+	"POST /api/shipping/calculate": "Tính phí giao hàng",
+	"GET /api/admin/security/decisions": "Admin xem nhật ký quyết định",
+	"GET /api/admin/security/health": "Admin kiểm tra trạng thái cascade",
+	"GET /api/admin/security/flagged": "Admin xem phiên bị gắn cờ",
+};
+
+const endpointLabel = (method?: string, endpoint?: string): string => {
+	if (!endpoint) return "Hành động không rõ";
+	const key = `${(method || "").toUpperCase()} ${endpoint}`;
+	if (ENDPOINT_LABELS[key]) return ENDPOINT_LABELS[key];
+	if (endpoint.startsWith("/images/")) return "Tải ảnh sản phẩm";
+	if (endpoint.startsWith("/api/admin/")) return "Thao tác quản trị";
+	if (endpoint.startsWith("/api/products")) return "Xem sản phẩm";
+	if (endpoint.startsWith("/api/orders")) return "Thao tác đơn hàng";
+	if (endpoint.startsWith("/api/payment")) return "Thao tác thanh toán";
+	if (endpoint.startsWith("/api/cart")) return "Thao tác giỏ hàng";
+	if (endpoint.startsWith("/api/users")) return "Thao tác tài khoản";
+	if (endpoint.startsWith("/api/notifications")) return "Thao tác thông báo";
+	if (endpoint.startsWith("/api/reviews")) return "Thao tác đánh giá";
+	if (endpoint.startsWith("/api/coupons")) return "Thao tác mã giảm giá";
+	if (endpoint.startsWith("/api/auth")) return "Thao tác đăng nhập";
+	return "Hành động khác trên shop";
+};
+
+const LEVEL_VI: Record<string, string> = {
+	SAFE: "Được qua",
+	WARN: "Cần chú ý",
+	BLOCK: "Bị gắn cờ chặn",
+	SKIPPED: "Không chấm",
+	ERROR: "Lỗi hệ thống",
+};
+
+const levelVi = (level?: string): string => LEVEL_VI[(level || "").toUpperCase()] || "Không rõ";
+
+const REASON_VI: Record<string, string> = {
+	admin_excluded: "Phiên admin, chỉ ghi log, không chấm",
+	anonymous: "Khách chưa đăng nhập",
+	login: "Hành động đăng nhập, chưa chấm",
+	not_in_scoring_set: "Ngoài tập hành động được chấm",
+	insufficient_data: "Chưa đủ dữ liệu để chấm",
+	warmup: "Phiên còn quá ngắn, chưa đủ dữ liệu",
+};
+
+const reasonVi = (reason?: string | null): string =>
+	reason ? REASON_VI[reason] || "Ngoài tập hành động được chấm" : "";
+
+const DEFAULT_T2_LOW = 3.1932811737060547;
+const DEFAULT_T2_HIGH = 3.8150382041931152;
+const TH_HI = 0.9999999403953552;
+
+const fmtVi = (v: number | null | undefined, digits = 2): string =>
+	typeof v === "number" && Number.isFinite(v)
+		? v.toFixed(digits).replace(".", ",")
+		: "—";
+
+interface TierVerdict {
+	tier1: string;
+	tier2: string;
+	explain: string;
+}
+
+const tierVerdict = (
+	s1: number | null | undefined,
+	s2: number | null | undefined,
+	finalLevel: string,
+	t2Low: number,
+	t2High: number,
+): TierVerdict => {
+	const t1Block = typeof s1 === "number" && s1 >= TH_HI;
+	const tier1 = t1Block ? "BLOCK" : "SAFE";
+	let tier2 = "SAFE";
+	if (typeof s2 === "number" && s2 >= t2High) tier2 = "BLOCK";
+	else if (typeof s2 === "number" && s2 >= t2Low) tier2 = "WARN";
+	let explain: string;
+	if (finalLevel === "BLOCK" && t1Block && tier2 === "BLOCK")
+		explain = "Cả hai tầng đều thấy bất thường rõ, cascade gắn cờ chặn cho admin xử lý thủ công.";
+	else if (finalLevel === "BLOCK" && t1Block)
+		explain = "Tầng 1 thấy bất thường cực cao nên đẩy kết quả lên gắn cờ chặn.";
+	else if (finalLevel === "BLOCK" && tier2 === "BLOCK")
+		explain = `Điểm bất thường ${fmtVi(s2)} vượt mức chặn ${fmtVi(t2High)}, tầng 2 đẩy kết quả lên gắn cờ chặn.`;
+	else if (finalLevel === "BLOCK")
+		explain = "Nhiều cửa sổ cần chú ý liên tiếp, cascade cộng dồn thành gắn cờ chặn.";
+	else if (finalLevel === "WARN")
+		explain = `Điểm bất thường ${fmtVi(s2)} nằm trong vùng chú ý ${fmtVi(t2Low)} đến ${fmtVi(t2High)}, chưa gắn cờ chặn.`;
+	else
+		explain = `Điểm bất thường ${fmtVi(s2)} dưới mức chú ý ${fmtVi(t2Low)} nên hành động được qua.`;
+	return { tier1, tier2, explain };
+};
+
+const ActionCell: React.FC<{ method?: string; endpoint?: string }> = ({ method, endpoint }) => (
+	<Box>
+		<Typography variant="body2" sx={{ fontWeight: tokens.typography.fontWeight.semiBold, color: tokens.colors.text.primary }}>
+			{endpointLabel(method, endpoint)}
+		</Typography>
+		<Typography variant="caption" sx={{ color: tokens.colors.text.tertiary, fontFamily: tokens.typography.fontFamilyMono, wordBreak: "break-all" }}>
+			{method ? `${method} ` : ""}{endpoint || "—"}
+		</Typography>
+	</Box>
+);
+
+const ResultCell: React.FC<{ level: string; reason?: string | null }> = ({ level, reason }) => (
+	<Box sx={{ display: "flex", flexDirection: "column", gap: 0.5, alignItems: "flex-start" }}>
+		<Chip label={`${levelVi(level)} (${level})`} color={levelChipColor(level)} size="small" />
+		{level === "SKIPPED" && reasonVi(reason) && (
+			<Typography variant="caption" sx={{ color: tokens.colors.text.secondary }}>
+				{reasonVi(reason)}
+			</Typography>
+		)}
+	</Box>
+);
+
+const CompareCell: React.FC<{
+	s1?: number | null;
+	s2?: number | null;
+	level: string;
+	t2Low: number;
+	t2High: number;
+}> = ({ s1, s2, level, t2Low, t2High }) => {
+	if (!SCORED_LEVELS.includes(level as (typeof SCORED_LEVELS)[number])) {
+		return (
+			<Typography variant="body2" sx={{ color: tokens.colors.text.secondary }}>
+				Không chấm nên không có so sánh hai tầng.
+			</Typography>
+		);
+	}
+	const v = tierVerdict(s1, s2, level, t2Low, t2High);
+	const row = (name: string, verdict: string, detail: string) => (
+		<Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+			<Typography variant="body2" sx={{ color: tokens.colors.text.secondary, minWidth: 168 }}>
+				{name}
+			</Typography>
+			<Chip label={levelVi(verdict)} color={levelChipColor(verdict)} size="small" variant="outlined" />
+			<Typography variant="caption" sx={{ color: tokens.colors.text.tertiary }}>
+				{detail}
+			</Typography>
+		</Box>
+	);
+	return (
+		<Box sx={{ display: "flex", flexDirection: "column", gap: 0.75, minWidth: 340 }}>
+			{row("Tầng 1 · Isolation Forest", v.tier1, `điểm s1 ${fmtVi(s1, 4)}`)}
+			{row("Tầng 2 · LSTM", v.tier2, `điểm bất thường s2 ${fmtVi(s2)}`)}
+			{row("Cascade kết hợp", level, "kết luận cuối")}
+			<Typography variant="body2" sx={{ color: tokens.colors.text.secondary }}>
+				{v.explain}
+			</Typography>
+		</Box>
+	);
+};
 
 const AdminSecurityPage: React.FC = () => {
 	const [flagged, setFlagged] = useState<FlaggedSession[]>([]);
@@ -140,7 +324,7 @@ const AdminSecurityPage: React.FC = () => {
 	const [recentDecisions, setRecentDecisions] = useState<DecisionRow[]>([]);
 	const [flaggedPage, setFlaggedPage] = useState(0);
 	const [flaggedRowsPerPage, setFlaggedRowsPerPage] = useState(10);
-	const [decisionFilter, setDecisionFilter] = useState<string>("ALL");
+	const [decisionFilter, setDecisionFilter] = useState<string>("SCORED");
 	const [decisionPage, setDecisionPage] = useState(0);
 	const [decisionRowsPerPage, setDecisionRowsPerPage] = useState(10);
 	const [loading, setLoading] = useState(true);
@@ -238,12 +422,9 @@ const AdminSecurityPage: React.FC = () => {
 
 	const latestLevel = (latestDecision?.level || latestDecision?.decision || "").toUpperCase();
 
-	const thresholdsText = thresholds
-		? `Tham chiếu ngưỡng (mode ${thresholds.mode}): s2 ≥ ${formatThreshold(thresholds.t2_high)} → BLOCK · ${formatThreshold(thresholds.t2_low)} ≤ s2 < ${formatThreshold(thresholds.t2_high)} → WARN · ${thresholds.streak_m ?? "—"} cửa sổ WARN liên tiếp → BLOCK` +
-			(thresholds.t2_high_first !== null && thresholds.t2_high_first !== undefined
-				? ` · cửa sổ đầu: BLOCK khi s2 ≥ ${formatThreshold(thresholds.t2_high_first)}`
-				: "")
-		: null;
+	const t2Low = thresholds?.t2_low ?? DEFAULT_T2_LOW;
+	const t2High = thresholds?.t2_high ?? DEFAULT_T2_HIGH;
+	const thresholdsText = `Cách đọc điểm bất thường của tầng 2: dưới ${fmtVi(t2Low)} là được qua, từ ${fmtVi(t2Low)} đến dưới ${fmtVi(t2High)} là cần chú ý, từ ${fmtVi(t2High)} là bị gắn cờ chặn. Cần chú ý ${thresholds?.streak_m ?? 3} lần liên tiếp cũng thành gắn cờ chặn.`;
 
 	const levelCounts: Record<string, number> = { SAFE: 0, WARN: 0, BLOCK: 0, SKIPPED: 0 };
 	for (const d of recentDecisions) {
@@ -273,8 +454,12 @@ const AdminSecurityPage: React.FC = () => {
 	}
 
 	const filteredDecisions =
-		decisionFilter === "ALL"
-			? recentDecisions
+		decisionFilter === "SCORED"
+			? recentDecisions.filter((d) =>
+					(SCORED_LEVELS as readonly string[]).includes(decisionLabel(d)),
+				)
+			: decisionFilter === "ALL"
+				? recentDecisions
 			: decisionFilter === "ERROR"
 				? recentDecisions.filter(isErrorDecision)
 				: recentDecisions.filter((d) => decisionLabel(d) === decisionFilter);
@@ -309,7 +494,7 @@ const AdminSecurityPage: React.FC = () => {
 								Giám sát an ninh — Cascade
 							</Typography>
 							<Typography variant="body2" sx={{ color: tokens.colors.text.secondary }}>
-								Quyết định SAFE / WARN / BLOCK đến từ mô hình cascade duy nhất (Isolation Forest + LSTM-AE).
+								Mỗi hành động nhạy cảm của khách sau đăng nhập được hai tầng chấm riêng rồi kết hợp thành kết luận cuối: được qua, cần chú ý hoặc bị gắn cờ chặn cho admin xử lý thủ công.
 							</Typography>
 						</Box>
 					</Box>
@@ -337,7 +522,7 @@ const AdminSecurityPage: React.FC = () => {
 							Sidecar cascade chưa chạy
 						</Typography>
 						<Typography variant="body2">
-							BE đang ở chế độ log-only (chỉ ghi log, chưa chấm điểm thật) nên các quyết định hiển thị có thể là ERROR. Hãy khởi động sidecar cascade (cổng 8123) để trang giám sát nhận quyết định SAFE / WARN / BLOCK thật.
+							Hệ thống đang chỉ ghi log, chưa chấm điểm thật. Hãy khởi động bộ chấm điểm cascade để trang này nhận kết quả được qua, cần chú ý hoặc bị gắn cờ chặn.
 						</Typography>
 					</Alert>
 				) : fallbackFromLog ? (
@@ -355,7 +540,7 @@ const AdminSecurityPage: React.FC = () => {
 							Sidecar cascade hoạt động bình thường
 						</Typography>
 						<Typography variant="body2">
-							Quyết định chấm điểm đang được ghi nhận. Bảng dưới liệt kê các phiên bị gắn cờ <code>stepup_required</code>.
+							Hệ thống đang chấm điểm và ghi nhận bình thường. Bảng dưới liệt kê các phiên bị gắn cờ cho admin xử lý thủ công, hệ thống không tự khóa phiên.
 						</Typography>
 					</Alert>
 				)}
@@ -377,20 +562,21 @@ const AdminSecurityPage: React.FC = () => {
 								) : latestDecision ? (
 									<Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
 										<Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-											<Chip label={latestLevel || "—"} color={levelChipColor(latestLevel)} size="small" />
+											<Chip label={latestLevel ? `${levelVi(latestLevel)} (${latestLevel})` : "—"} color={levelChipColor(latestLevel)} size="small" />
 											{latestDecision.mode && (
 												<Typography variant="caption" sx={{ color: tokens.colors.text.secondary }}>
 													mode: {latestDecision.mode}
 												</Typography>
 											)}
 										</Box>
-										<Typography variant="body2" sx={{ color: tokens.colors.text.secondary }}>
-											s1: <strong>{formatScore(latestDecision.s1)}</strong>
-											{" · "}s2: <strong>{formatScore(latestDecision.s2)}</strong>
-										</Typography>
-										<Typography variant="body2" sx={{ color: tokens.colors.text.secondary, wordBreak: "break-all" }}>
-											endpoint: {latestDecision.endpoint || "—"}
-										</Typography>
+										<ActionCell method={latestDecision.method} endpoint={latestDecision.endpoint} />
+										{(SCORED_LEVELS as readonly string[]).includes(latestLevel) ? (
+											<CompareCell s1={latestDecision.s1} s2={latestDecision.s2} level={latestLevel} t2Low={t2Low} t2High={t2High} />
+										) : (
+											<Typography variant="body2" sx={{ color: tokens.colors.text.secondary }}>
+												{reasonVi(latestDecision.reason) || "Hành động này chỉ ghi log, không chấm điểm."}
+											</Typography>
+										)}
 										<Typography variant="caption" sx={{ color: tokens.colors.text.tertiary }}>
 											{formatTime(latestDecision.ts)}
 											{latestDecision.model_version ? ` · ${latestDecision.model_version}` : ""}
@@ -429,19 +615,19 @@ const AdminSecurityPage: React.FC = () => {
 											<Typography variant="h4" sx={{ fontWeight: tokens.typography.fontWeight.bold, color: tokens.colors.error.main }}>
 												{flagged.filter((s) => s.level === "BLOCK").length}
 											</Typography>
-											<Typography variant="body2" sx={{ color: tokens.colors.text.secondary }}>mức BLOCK</Typography>
+											<Typography variant="body2" sx={{ color: tokens.colors.text.secondary }}>bị gắn cờ chặn</Typography>
 										</Box>
 										<Divider orientation="vertical" flexItem />
 										<Box>
 											<Typography variant="h4" sx={{ fontWeight: tokens.typography.fontWeight.bold, color: tokens.colors.warning.main }}>
 												{flagged.filter((s) => s.level === "WARN").length}
 											</Typography>
-											<Typography variant="body2" sx={{ color: tokens.colors.text.secondary }}>mức WARN</Typography>
+											<Typography variant="body2" sx={{ color: tokens.colors.text.secondary }}>cần chú ý</Typography>
 										</Box>
 									</Box>
 								)}
 								<Typography variant="caption" sx={{ color: tokens.colors.text.tertiary, display: "block", mt: 1.5 }}>
-									Cờ <code>stepup_required</code> gắn theo người dùng (TTL 24 giờ), chỉ bị xoá khi xác thực lại thành công, admin gỡ cờ hoặc admin ban.
+									Cờ gắn theo người dùng trong 24 giờ để admin xem xét. Chỉ admin gỡ cờ hoặc admin ban thủ công mới xóa cờ, hệ thống không tự khóa phiên hay tự ban.
 								</Typography>
 							</CardContent>
 						</Card>
@@ -471,7 +657,7 @@ const AdminSecurityPage: React.FC = () => {
 								<Grid item xs={12} md={6}>
 									{scoredTotal === 0 ? (
 										<Typography variant="body2" sx={{ color: tokens.colors.text.secondary }}>
-											Chưa có quyết định được chấm trong mẫu
+											Chưa có hành động nào được chấm trong mẫu gần nhất. Khi khách đăng nhập và thêm giỏ, tạo đơn hoặc thanh toán, kết quả sẽ hiện ở đây.
 										</Typography>
 									) : (
 										<Box sx={{ display: "flex", alignItems: "center", gap: 2.5, flexWrap: "wrap" }}>
@@ -509,7 +695,7 @@ const AdminSecurityPage: React.FC = () => {
 											<Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
 												{SCORED_LEVELS.map((l) => (
 													<Box key={l} sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-														<Chip label={l} color={levelChipColor(l)} size="small" />
+														<Chip label={levelVi(l)} color={levelChipColor(l)} size="small" />
 														<Typography variant="body2" sx={{ color: tokens.colors.text.secondary }}>
 															{levelCounts[l] || 0} · {((levelCounts[l] / scoredTotal) * 100).toFixed(1)}%
 														</Typography>
@@ -526,19 +712,19 @@ const AdminSecurityPage: React.FC = () => {
 												<Typography variant="h5" sx={{ fontWeight: tokens.typography.fontWeight.bold, color: tokens.colors.text.primary }}>
 													{totalDecisions}
 												</Typography>
-												<Typography variant="body2" sx={{ color: tokens.colors.text.secondary }}>tổng quyết định trong mẫu</Typography>
+												<Typography variant="body2" sx={{ color: tokens.colors.text.secondary }}>hành động gần nhất đã ghi log</Typography>
 											</Box>
 											<Box>
 												<Typography variant="h5" sx={{ fontWeight: tokens.typography.fontWeight.bold, color: tokens.colors.primary.main }}>
 													{scoredTotal}
 												</Typography>
-												<Typography variant="body2" sx={{ color: tokens.colors.text.secondary }}>đã chấm điểm</Typography>
+												<Typography variant="body2" sx={{ color: tokens.colors.text.secondary }}>hành động đã được chấm</Typography>
 											</Box>
 											<Box>
 												<Typography variant="h5" sx={{ fontWeight: tokens.typography.fontWeight.bold, color: tokens.colors.text.tertiary }}>
 													{skippedTotal}
 												</Typography>
-												<Typography variant="body2" sx={{ color: tokens.colors.text.secondary }}>SKIPPED</Typography>
+												<Typography variant="body2" sx={{ color: tokens.colors.text.secondary }}>không chấm, chỉ ghi log</Typography>
 											</Box>
 											{errorTotal > 0 && (
 												<Box>
@@ -564,13 +750,13 @@ const AdminSecurityPage: React.FC = () => {
 											<Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
 												<Box sx={{ width: 12, height: 12, backgroundColor: tokens.colors.primary.main }} aria-hidden />
 												<Typography variant="body2" sx={{ color: tokens.colors.text.secondary }}>
-													Đã chấm · {scoredPct.toFixed(1)}%
+													Đã chấm · {scoredPct.toFixed(1).replace('.', ',')}%
 												</Typography>
 											</Box>
 											<Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
 												<Box sx={{ width: 12, height: 12, backgroundColor: tokens.colors.text.tertiary }} aria-hidden />
 												<Typography variant="body2" sx={{ color: tokens.colors.text.secondary }}>
-													SKIPPED · {skippedPct.toFixed(1)}%
+													Không chấm · {skippedPct.toFixed(1).replace('.', ',')}%
 												</Typography>
 											</Box>
 											{errorTotal > 0 && (
@@ -583,7 +769,7 @@ const AdminSecurityPage: React.FC = () => {
 											)}
 										</Box>
 										<Typography variant="caption" sx={{ color: tokens.colors.text.tertiary }}>
-											SKIPPED = không thuộc tập chấm điểm (endpoint ngữ cảnh, khu admin, phiên ẩn danh, chưa đủ dữ liệu) — chỉ ghi log theo nguyên tắc: ghi tất cả, chấm một tập con.
+											Không chấm nghĩa là hành động ngoài tập được chấm, phiên admin hoặc khách chưa đăng nhập. Hệ thống ghi log tất cả nhưng chỉ chấm hành động nhạy cảm của khách sau đăng nhập, nên số không chấm thường rất lớn.
 										</Typography>
 										{errorTotal > 0 && (
 											<Typography variant="caption" sx={{ color: tokens.colors.text.tertiary }}>
@@ -600,7 +786,7 @@ const AdminSecurityPage: React.FC = () => {
 				<Card>
 					<CardContent>
 						<Typography variant="subtitle1" sx={{ fontWeight: tokens.typography.fontWeight.semiBold, color: tokens.colors.text.primary, mb: 1.5 }}>
-							Phiên bị gắn cờ step-up
+							Phiên bị gắn cờ cho admin xử lý
 						</Typography>
 						{thresholdsText && (
 							<Typography variant="body2" sx={{ color: tokens.colors.text.secondary, mb: 1.5 }}>
@@ -627,18 +813,9 @@ const AdminSecurityPage: React.FC = () => {
 										<TableRow sx={{ backgroundColor: tokens.colors.surface.variant }}>
 											<TableCell sx={{ fontWeight: tokens.typography.fontWeight.semiBold }}>Phiên</TableCell>
 											<TableCell sx={{ fontWeight: tokens.typography.fontWeight.semiBold }}>Người dùng</TableCell>
-											<TableCell sx={{ fontWeight: tokens.typography.fontWeight.semiBold }}>
-												<Tooltip title={S1_EXPLAIN}>
-													<span>s1 (Tier-1)</span>
-												</Tooltip>
-											</TableCell>
-											<TableCell sx={{ fontWeight: tokens.typography.fontWeight.semiBold }}>
-												<Tooltip title={S2_EXPLAIN}>
-													<span>s2 (Tier-2)</span>
-												</Tooltip>
-											</TableCell>
-											<TableCell sx={{ fontWeight: tokens.typography.fontWeight.semiBold }}>Mức</TableCell>
-											<TableCell sx={{ fontWeight: tokens.typography.fontWeight.semiBold }}>Endpoint</TableCell>
+											<TableCell sx={{ fontWeight: tokens.typography.fontWeight.semiBold }}>Hành động bị gắn cờ</TableCell>
+											<TableCell sx={{ fontWeight: tokens.typography.fontWeight.semiBold }}>Kết quả</TableCell>
+											<TableCell sx={{ fontWeight: tokens.typography.fontWeight.semiBold }}>So sánh hai tầng và cascade</TableCell>
 											<TableCell sx={{ fontWeight: tokens.typography.fontWeight.semiBold }}>Thời gian</TableCell>
 											<TableCell sx={{ fontWeight: tokens.typography.fontWeight.semiBold }} align="right">Thao tác</TableCell>
 										</TableRow>
@@ -660,19 +837,18 @@ const AdminSecurityPage: React.FC = () => {
 														</Typography>
 													</Tooltip>
 												</TableCell>
-												<TableCell>{formatScore(s.s1)}</TableCell>
-												<TableCell>{formatScore(s.s2)}</TableCell>
 												<TableCell>
-													<Chip label={s.level} color={levelChipColor(s.level)} size="small" />
+													<ActionCell method={s.method} endpoint={s.endpoint} />
 												</TableCell>
 												<TableCell>
-													<Typography variant="body2" sx={{ fontFamily: tokens.typography.fontFamilyMono, fontSize: 13, wordBreak: "break-all" }}>
-														{s.endpoint}
-													</Typography>
+													<ResultCell level={s.level} />
+												</TableCell>
+												<TableCell>
+													<CompareCell s1={s.s1} s2={s.s2} level={s.level} t2Low={t2Low} t2High={t2High} />
 												</TableCell>
 												<TableCell sx={{ whiteSpace: "nowrap" }}>{formatTime(s.ts)}</TableCell>
 												<TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
-													<Tooltip title="Gỡ cờ step-up khỏi phiên này">
+													<Tooltip title="Gỡ cờ khỏi phiên này">
 														<IconButton
 															size="small"
 															onClick={() => handleUnflag(s)}
@@ -741,7 +917,7 @@ const AdminSecurityPage: React.FC = () => {
 						<Box sx={{ display: "flex", flexDirection: "column", gap: 0.75 }}>
 							{LEVEL_DESCRIPTIONS.map((l) => (
 								<Box key={l.level} sx={{ display: "flex", alignItems: "flex-start", gap: 1 }}>
-									<Chip label={l.level} color={levelChipColor(l.level)} size="small" />
+									<Chip label={levelVi(l.level)} color={levelChipColor(l.level)} size="small" />
 									<Typography variant="body2" sx={{ color: tokens.colors.text.secondary }}>
 										{l.text}
 									</Typography>
@@ -750,12 +926,12 @@ const AdminSecurityPage: React.FC = () => {
 						</Box>
 						<Box sx={{ display: "flex", alignItems: "flex-start", gap: 1, mt: 1.5 }}>
 							<Chip
-								label="ERROR"
+								label="Lỗi hệ thống"
 								size="small"
 								sx={{ backgroundColor: tokens.colors.text.secondary, color: tokens.colors.common.white }}
 							/>
 							<Typography variant="body2" sx={{ color: tokens.colors.text.secondary }}>
-								ERROR — trạng thái hệ thống, không phải phán quyết của mô hình: sidecar không phản hồi tại thời điểm đó, hệ thống chỉ ghi log và cho request đi qua.
+								Lỗi hệ thống không phải phán quyết của mô hình: bộ chấm điểm không phản hồi tại thời điểm đó, hệ thống chỉ ghi log và cho hành động đi qua.
 							</Typography>
 						</Box>
 					</CardContent>
@@ -763,10 +939,23 @@ const AdminSecurityPage: React.FC = () => {
 
 				<Card>
 					<CardContent>
-						<Typography variant="subtitle1" sx={{ fontWeight: tokens.typography.fontWeight.semiBold, color: tokens.colors.text.primary, mb: 1.5 }}>
-							Quyết định gần đây
+						<Typography variant="subtitle1" sx={{ fontWeight: tokens.typography.fontWeight.semiBold, color: tokens.colors.text.primary, mb: 0.5 }}>
+							Hành động gần đây và kết quả chấm
+						</Typography>
+						<Typography variant="body2" sx={{ color: tokens.colors.text.secondary, mb: 1.5 }}>
+							Mặc định hiện các hành động đã được chấm trước để tránh nhiễu. Bấm Tất cả hoặc Không chấm để xem cả hành động chỉ ghi log.
 						</Typography>
 						<Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", mb: 1.5 }}>
+							<Chip
+								label={`Đã chấm (${scoredTotal})`}
+								color={decisionFilter === "SCORED" ? "primary" : "default"}
+								variant={decisionFilter === "SCORED" ? "filled" : "outlined"}
+								onClick={() => {
+									setDecisionFilter("SCORED");
+									setDecisionPage(0);
+								}}
+								aria-label="Hiện các hành động đã được chấm"
+							/>
 							<Chip
 								label={`Tất cả (${totalDecisions})`}
 								color={decisionFilter === "ALL" ? "primary" : "default"}
@@ -780,19 +969,19 @@ const AdminSecurityPage: React.FC = () => {
 							{ALL_LEVELS.map((l) => (
 								<Chip
 									key={l}
-									label={`${l} (${levelCounts[l] || 0})`}
+									label={`${levelVi(l)} (${levelCounts[l] || 0})`}
 									color={levelChipColor(l)}
 									variant={decisionFilter === l ? "filled" : "outlined"}
 									onClick={() => {
 										setDecisionFilter(l);
 										setDecisionPage(0);
 									}}
-									aria-label={`Lọc quyết định mức ${l}`}
+									aria-label={`Lọc hành động ${levelVi(l)}`}
 								/>
 							))}
 							{errorTotal > 0 && (
 								<Chip
-									label={`ERROR (${errorTotal})`}
+									label={`Lỗi hệ thống (${errorTotal})`}
 									color="error"
 									variant={decisionFilter === "ERROR" ? "filled" : "outlined"}
 									onClick={() => {
@@ -812,11 +1001,11 @@ const AdminSecurityPage: React.FC = () => {
 						) : recentDecisions.length === 0 ? (
 							<EmptyState
 								title="Chưa có quyết định nào được ghi"
-								description="Khi có phiên hoạt động, các quyết định SAFE / WARN / BLOCK / SKIPPED sẽ hiện tại đây."
+								description="Khi khách đăng nhập và thao tác trên shop, kết quả được qua, cần chú ý hoặc bị gắn cờ chặn sẽ hiện tại đây."
 							/>
 						) : filteredDecisions.length === 0 ? (
 							<Typography variant="body2" sx={{ color: tokens.colors.text.secondary }}>
-								Không có quyết định mức {decisionFilter} trong mẫu.
+								Không có hành động nào thuộc nhóm đang lọc trong mẫu gần nhất.
 							</Typography>
 						) : (
 							<>
@@ -827,18 +1016,9 @@ const AdminSecurityPage: React.FC = () => {
 												<TableCell sx={{ fontWeight: tokens.typography.fontWeight.semiBold }}>Thời gian</TableCell>
 												<TableCell sx={{ fontWeight: tokens.typography.fontWeight.semiBold }}>Phiên</TableCell>
 												<TableCell sx={{ fontWeight: tokens.typography.fontWeight.semiBold }}>Người dùng</TableCell>
-												<TableCell sx={{ fontWeight: tokens.typography.fontWeight.semiBold }}>Endpoint</TableCell>
-												<TableCell sx={{ fontWeight: tokens.typography.fontWeight.semiBold }}>
-													<Tooltip title={S1_EXPLAIN}>
-														<span>s1</span>
-													</Tooltip>
-												</TableCell>
-												<TableCell sx={{ fontWeight: tokens.typography.fontWeight.semiBold }}>
-													<Tooltip title={S2_EXPLAIN}>
-														<span>s2</span>
-													</Tooltip>
-												</TableCell>
-												<TableCell sx={{ fontWeight: tokens.typography.fontWeight.semiBold }}>Mức</TableCell>
+												<TableCell sx={{ fontWeight: tokens.typography.fontWeight.semiBold }}>Hành động</TableCell>
+												<TableCell sx={{ fontWeight: tokens.typography.fontWeight.semiBold }}>Kết quả</TableCell>
+												<TableCell sx={{ fontWeight: tokens.typography.fontWeight.semiBold }}>So sánh hai tầng và cascade</TableCell>
 											</TableRow>
 										</TableHead>
 										<TableBody>
@@ -862,18 +1042,17 @@ const AdminSecurityPage: React.FC = () => {
 															</Tooltip>
 														</TableCell>
 														<TableCell>
-															<Typography variant="body2" sx={{ fontFamily: tokens.typography.fontFamilyMono, fontSize: 13, wordBreak: "break-all" }}>
-																{d.endpoint || "—"}
-															</Typography>
+															<ActionCell method={d.method} endpoint={d.endpoint} />
 														</TableCell>
-														<TableCell>{formatScore(d.s1)}</TableCell>
-														<TableCell>{formatScore(d.s2)}</TableCell>
 														<TableCell>
 															{isErrorDecision(d) ? (
-															<Chip label="ERROR" color="error" variant="outlined" size="small" />
-														) : (
-															<Chip label={label || "—"} color={levelChipColor(label)} size="small" />
-														)}
+																<Chip label="Lỗi hệ thống" color="error" variant="outlined" size="small" />
+															) : (
+																<ResultCell level={label} reason={d.reason} />
+															)}
+														</TableCell>
+														<TableCell>
+															<CompareCell s1={d.s1} s2={d.s2} level={label} t2Low={t2Low} t2High={t2High} />
 														</TableCell>
 													</TableRow>
 												);
