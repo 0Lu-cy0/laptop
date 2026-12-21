@@ -1,4 +1,15 @@
 
+export interface SessionFeatures {
+	request_count?: number;
+	session_duration?: number;
+	requests_per_second?: number;
+	error_4xx_ratio?: number;
+	context_drift_score?: number;
+	sensitive_endpoint_ratio?: number;
+	endpoint_diversity?: number;
+	interval_cv?: number;
+}
+
 export interface FlaggedSession {
 	session_id: string;
 	user_id: string;
@@ -8,6 +19,7 @@ export interface FlaggedSession {
 	endpoint: string;
 	method?: string;
 	ts: string;
+	features?: SessionFeatures | string | null;
 }
 
 export interface DecisionRow {
@@ -24,6 +36,7 @@ export interface DecisionRow {
 	scored?: boolean;
 	mode?: string;
 	model_version?: string;
+	features?: SessionFeatures | string | null;
 }
 
 const contractError = (endpoint: string, field: string): Error =>

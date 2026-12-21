@@ -30,6 +30,7 @@ interface SidecarDecision {
 	mode?: "full" | "saving";
 	model_version?: string;
 	latency_ms?: number;
+	features?: Record<string, number> | null;
 }
 
 function writeDecisionLine(obj: Record<string, unknown>): void {
@@ -140,6 +141,7 @@ async function handleFinished(req: Request, res: Response): Promise<void> {
 			model_version: sd.model_version ?? null,
 			sidecar_latency_ms: sd.latency_ms ?? null,
 			session_id: sd.session_id ?? null,
+			features: sd.features ?? null,
 			flag_set: false,
 			latency_ms: Date.now() - t0,
 		};
@@ -162,6 +164,7 @@ async function handleFinished(req: Request, res: Response): Promise<void> {
 						ua: String(event.ua).slice(0, 200),
 						mode: String(sd.mode ?? ""),
 						model_version: String(sd.model_version ?? ""),
+						features: sd.features ? JSON.stringify(sd.features) : "", 
 					});
 					line.flag_set = true;
 				} catch (err) {

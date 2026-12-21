@@ -78,6 +78,12 @@ MOMO_RETURN_KEY = "GET /api/payment/momo/return"
 LEVEL_NAME = {0: "SAFE", 1: "WARN", 2: "BLOCK"}
 
 
+FEATURE_NAMES = (
+    "request_count", "session_duration", "requests_per_second",
+    "error_4xx_ratio", "context_drift_score", "sensitive_endpoint_ratio",
+    "endpoint_diversity", "interval_cv",
+)
+
 # ---------------------------------------------------------------------------
 # 8 đặc trưng — port NGUYÊN VĂN converter_v4.py::compute_features
 # (thứ tự đúng feature_order; mọi giá trị round(v, 9)).
@@ -430,7 +436,9 @@ class CascadeEngine:
     # -- chấm ---------------------------------------------------------------
     def _score_window(self, sess, mode, flags):
         """Chấm cửa sổ = 20 request hành vi cuối (tối thiểu 3).
-        Trả (s1, s2_or_None, tier2_called)."""
+        Trả (s1, s2_or_None, tier2_called, features). features là 8 đặc
+        trưng thật của cửa sổ, trả kèm để panel admin giải thích lý do
+        gắn cờ; không tham gia quyết định ngoài vai trò đầu vào Tier-1."""
         recs = sess.behavioral[-WINDOW:]
         ts = [r["unix"] for r in recs]
         feats = compute_features(
@@ -439,20 +447,20 @@ class CascadeEngine:
             [r["ua"] for r in recs], [r["key"] for r in recs],
             self.sensitive)
         if any(v != v or v in (float("inf"), float("-inf")) for v in feats):
-            return None, None, False  # S5(2): NaN/Inf -> ERROR, không suy diễn
+            return None, None, False, feats  # S5(2): NaN/Inf -> ERROR, không suy diễn
         X = np.asarray(feats, dtype=np.float32).reshape(1, 8)
         s1 = float(tier1_score(self.tier1, X)[0])
         th = self.thresholds[mode]
         th_lo = th["th_lo"]
         if not (sess.watched or s1 >= th_lo):
-            return s1, None, False
+            return s1, None, False, feats
         ep, st, dt, cx, dt_clamped = encode_window(recs, None, WINDOW)
         if dt_clamped:
             flags.append("dt_clamped")
         s2 = float(tier2_score(self.tier2,
                               ep.reshape(1, -1), st.reshape(1, -1),
                               dt.reshape(1, -1), cx.reshape(1, -1))[0])
-        return s1, s2, True
+        return s1, s2, True, feats
 
     def _combine(self, sess, s1, s2, mode):
         """Luật P9 nguyên văn (xem docstring module). Trả level 0/1/2 và
@@ -646,7 +654,7 @@ class CascadeEngine:
                     "latency_ms": self._ms(t0)}
 
         # --- S4–S7: chấm ---
-        s1, s2, _called = self._score_window(sess, mode, flags)
+        s1, s2, _called, feats = self._score_window(sess, mode, flags)
         if s1 is None:
             self.counters["decisions_error"] += 1
             return {"scored": True, "reason": "feature_error",
@@ -660,6 +668,7 @@ class CascadeEngine:
         self.counters["decisions_" + decision.lower()] += 1
         return {"scored": True, "session_id": sess.session_id,
                 "s1": s1, "s2": s2, "level": level, "decision": decision,
+                "features": dict(zip(FEATURE_NAMES, feats)),
                 "mode": mode, "model_version": MODEL_VERSION,
                 "endpoint": key, "flags": flags,
                 "latency_ms": self._ms(t0)}

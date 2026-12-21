@@ -43,6 +43,7 @@ import {
 	parseDecisionsPayload,
 	FlaggedSession,
 	DecisionRow,
+	SessionFeatures,
 } from "./securityPayload";
 import { tokens } from "../../theme/tokens";
 import toast from "react-hot-toast";
@@ -257,6 +258,73 @@ const tierVerdict = (
 	return { tier1, tier2, explain };
 };
 
+
+// Lý do gắn cờ suy từ 8 đặc trưng THẬT của cửa sổ phiên do sidecar trả về.
+// Chỉ nêu dấu hiệu thật sự có trong dữ liệu; quyết định cũ chưa có đặc
+// trưng thì nói rõ là suy luận từ điểm số, không bịa đặc trưng.
+const parseFeatures = (raw?: SessionFeatures | string | null): SessionFeatures | null => {
+	if (!raw) return null;
+	if (typeof raw === "string") {
+		try {
+			const parsed = JSON.parse(raw) as SessionFeatures;
+			return parsed && typeof parsed === "object" ? parsed : null;
+		} catch {
+			return null;
+		}
+	}
+	return raw;
+};
+
+const pctVi = (v: number): string => `${Math.round(v * 100)}%`;
+
+const flagReasons = (
+	rawFeatures: SessionFeatures | string | null | undefined,
+	level: string,
+): { title: string; items: string[] } => {
+	const f = parseFeatures(rawFeatures);
+	if (!f) {
+		if (level === "BLOCK" || level === "WARN")
+			return {
+				title: "Lý do gắn cờ",
+				items: ["Quyết định này ghi trước khi hệ thống lưu đặc trưng phiên, lý do ở trên suy luận từ điểm số hai tầng."],
+			};
+		return { title: "Vì sao được qua", items: [] };
+	}
+	const n = f.request_count ?? 0;
+	const items: string[] = [];
+	if ((f.context_drift_score ?? 0) >= 1)
+		items.push("Đổi mạng hoặc thiết bị giữa phiên, dấu hiệu phiên bị chiếm quyền");
+	if ((f.sensitive_endpoint_ratio ?? 0) >= 0.3)
+		items.push(`Dồn nhiều hành động nhạy cảm như giỏ hàng, đơn hàng, thanh toán, đổi mật khẩu (chiếm ${pctVi(f.sensitive_endpoint_ratio as number)} hành động trong phiên)`);
+	if ((f.session_duration ?? 999) <= 60 && n >= 3)
+		items.push(`Phiên rất ngắn, mới ${Math.max(1, Math.round(f.session_duration as number))} giây với ${Math.round(n)} hành động, ít duyệt xem như khách bình thường`);
+	if ((f.requests_per_second ?? 0) >= 0.5)
+		items.push("Thao tác dồn dập, nhanh hơn nhịp mua hàng thông thường");
+	if ((f.error_4xx_ratio ?? 0) >= 0.2)
+		items.push(`Nhiều lần truy cập lỗi hoặc bị từ chối (chiếm ${pctVi(f.error_4xx_ratio as number)} hành động)`);
+	if ((f.endpoint_diversity ?? 1) <= 0.34 && n >= 6)
+		items.push("Lặp lại cùng một ít hành động nhiều lần, ít đa dạng như người duyệt shop");
+	if ((f.interval_cv ?? 1) <= 0.15 && n >= 6)
+		items.push("Nhịp thao tác đều bất thường, giống máy tự động hơn người thật");
+
+	if (level === "BLOCK" || level === "WARN") {
+		return {
+			title: "Lý do gắn cờ",
+			items: items.length > 0
+				? items.slice(0, 3)
+				: ["Chuỗi hành động trong phiên khác mẫu khách hàng bình thường mà mô hình đã học, dù không có một dấu hiệu đơn lẻ nổi trội"],
+		};
+	}
+	const ok: string[] = [];
+	if ((f.context_drift_score ?? 0) < 1) ok.push("không đổi mạng hay thiết bị giữa phiên");
+	if ((f.sensitive_endpoint_ratio ?? 1) < 0.3) ok.push("hành động nhạy cảm chiếm tỉ lệ thấp");
+	if ((f.session_duration ?? 0) > 60) ok.push("phiên đủ dài, có duyệt xem trước khi mua");
+	return {
+		title: "Vì sao được qua",
+		items: ok.length > 0 ? [`Hành vi giống khách bình thường: ${ok.join(", ")}`] : [],
+	};
+};
+
 const ActionCell: React.FC<{ method?: string; endpoint?: string }> = ({ method, endpoint }) => (
 	<Box>
 		<Typography variant="body2" sx={{ fontWeight: tokens.typography.fontWeight.semiBold, color: tokens.colors.text.primary }}>
@@ -285,7 +353,8 @@ const CompareCell: React.FC<{
 	level: string;
 	t2Low: number;
 	t2High: number;
-}> = ({ s1, s2, level, t2Low, t2High }) => {
+	features?: SessionFeatures | string | null;
+}> = ({ s1, s2, level, t2Low, t2High, features }) => {
 	if (!SCORED_LEVELS.includes(level as (typeof SCORED_LEVELS)[number])) {
 		return (
 			<Typography variant="body2" sx={{ color: tokens.colors.text.secondary }}>
@@ -313,6 +382,29 @@ const CompareCell: React.FC<{
 			<Typography variant="body2" sx={{ color: tokens.colors.text.secondary }}>
 				{v.explain}
 			</Typography>
+			{(() => {
+				const r = flagReasons(features, level);
+				if (r.items.length === 0) return null;
+				const flagged = level === "BLOCK" || level === "WARN";
+				return (
+					<Box
+						sx={{
+							borderLeft: `3px solid ${flagged ? tokens.colors.error.main : tokens.colors.success.main}`,
+							pl: 1.25,
+							py: 0.25,
+						}}
+					>
+						<Typography variant="body2" sx={{ fontWeight: tokens.typography.fontWeight.semiBold, color: tokens.colors.text.primary }}>
+							{r.title}
+						</Typography>
+						{r.items.map((item) => (
+							<Typography key={item} variant="body2" sx={{ color: tokens.colors.text.secondary }}>
+								• {item}
+							</Typography>
+						))}
+					</Box>
+				);
+			})()}
 		</Box>
 	);
 };
@@ -844,7 +936,7 @@ const AdminSecurityPage: React.FC = () => {
 													<ResultCell level={s.level} />
 												</TableCell>
 												<TableCell>
-													<CompareCell s1={s.s1} s2={s.s2} level={s.level} t2Low={t2Low} t2High={t2High} />
+													<CompareCell s1={s.s1} s2={s.s2} level={s.level} t2Low={t2Low} t2High={t2High} features={s.features} />
 												</TableCell>
 												<TableCell sx={{ whiteSpace: "nowrap" }}>{formatTime(s.ts)}</TableCell>
 												<TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
@@ -1052,7 +1144,7 @@ const AdminSecurityPage: React.FC = () => {
 															)}
 														</TableCell>
 														<TableCell>
-															<CompareCell s1={d.s1} s2={d.s2} level={label} t2Low={t2Low} t2High={t2High} />
+															<CompareCell s1={d.s1} s2={d.s2} level={label} t2Low={t2Low} t2High={t2High} features={d.features} />
 														</TableCell>
 													</TableRow>
 												);
