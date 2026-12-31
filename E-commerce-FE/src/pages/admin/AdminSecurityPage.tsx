@@ -399,6 +399,9 @@ const CompareCell: React.FC<{
 			<Typography variant="body2" sx={{ color: tokens.colors.text.secondary }}>
 				{v.explain}
 			</Typography>
+			<Typography variant="caption" sx={{ color: tokens.colors.text.tertiary }}>
+				Cách đọc điểm: tầng 1 cho điểm s1 từ 0 đến 1, càng gần 1 càng bất thường; dưới 1,0000 thì chưa tự gắn cờ, chuyển tầng 2 xét tiếp, đạt 1,0000 mới gắn cờ trực tiếp. Tầng 2 cho điểm s2: dưới {fmtVi(t2Low, 3)} Được qua, {fmtVi(t2Low, 3)} đến dưới {fmtVi(t2High, 3)} Cần chú ý, từ {fmtVi(t2High, 3)} Bị gắn cờ chặn; ba cửa sổ Cần chú ý liên tiếp cũng cộng dồn thành chặn.
+			</Typography>
 			{(() => {
 				const r = flagReasons(features, level, latched);
 				if (r.items.length === 0) return null;
