@@ -199,6 +199,7 @@ const LEVEL_VI: Record<string, string> = {
 	BLOCK: "Bị gắn cờ chặn",
 	SKIPPED: "Không chấm",
 	ERROR: "Lỗi hệ thống",
+	LATCHED: "Đã gắn cờ trước đó, không chấm lại",
 };
 
 const levelVi = (level?: string): string => LEVEL_VI[(level || "").toUpperCase()] || "Không rõ";
@@ -237,20 +238,29 @@ const tierVerdict = (
 	t2Low: number,
 	t2High: number,
 ): TierVerdict => {
+	// Phiên đã BLOCK ở hành động được chấm trước đó thì các hành động sau
+	// trả BLOCK chốt cứng với điểm null, không chấm lại. Điểm null không
+	// phải "Được qua".
+	const latched = finalLevel === "BLOCK" && s1 == null && s2 == null;
 	const t1Block = typeof s1 === "number" && s1 >= TH_HI;
-	const tier1 = t1Block ? "BLOCK" : "SAFE";
+	const tier1 = s1 == null && finalLevel === "BLOCK" ? "LATCHED" : t1Block ? "BLOCK" : "SAFE";
 	let tier2 = "SAFE";
-	if (typeof s2 === "number" && s2 >= t2High) tier2 = "BLOCK";
+	if (s2 == null && finalLevel === "BLOCK") tier2 = "LATCHED";
+	else if (typeof s2 === "number" && s2 >= t2High) tier2 = "BLOCK";
 	else if (typeof s2 === "number" && s2 >= t2Low) tier2 = "WARN";
 	let explain: string;
-	if (finalLevel === "BLOCK" && t1Block && tier2 === "BLOCK")
+	if (latched)
+		explain = "Phiên đã bị gắn cờ ở hành động trước, hành động này không chấm lại nên không có điểm mới. Cascade giữ nguyên cờ để admin xem và xử lý thủ công.";
+	else if (finalLevel === "BLOCK" && t1Block && tier2 === "BLOCK")
 		explain = "Cả hai tầng đều thấy bất thường rõ, cascade gắn cờ chặn cho admin xử lý thủ công.";
 	else if (finalLevel === "BLOCK" && t1Block)
 		explain = "Tầng 1 thấy bất thường cực cao nên đẩy kết quả lên gắn cờ chặn.";
 	else if (finalLevel === "BLOCK" && tier2 === "BLOCK")
 		explain = `Điểm bất thường ${fmtVi(s2)} vượt mức chặn ${fmtVi(t2High)}, tầng 2 đẩy kết quả lên gắn cờ chặn.`;
-	else if (finalLevel === "BLOCK")
+	else if (finalLevel === "BLOCK" && tier2 === "WARN")
 		explain = "Nhiều cửa sổ cần chú ý liên tiếp, cascade cộng dồn thành gắn cờ chặn.";
+	else if (finalLevel === "BLOCK")
+		explain = "Cascade giữ cờ gắn chặn cho phiên này để admin xem và xử lý thủ công.";
 	else if (finalLevel === "WARN")
 		explain = `Điểm bất thường ${fmtVi(s2)} nằm trong vùng chú ý ${fmtVi(t2Low)} đến ${fmtVi(t2High)}, chưa gắn cờ chặn.`;
 	else
@@ -280,7 +290,13 @@ const pctVi = (v: number): string => `${Math.round(v * 100)}%`;
 const flagReasons = (
 	rawFeatures: SessionFeatures | string | null | undefined,
 	level: string,
+	latched = false,
 ): { title: string; items: string[] } => {
+	if (latched)
+		return {
+			title: "Lý do gắn cờ",
+			items: ["Cờ thuộc hành động đầu tiên bị gắn cờ trong phiên. Hành động này không chấm lại nên không có điểm hay đặc trưng mới; xem hành động gắn cờ đầu tiên cùng phiên để biết lý do."],
+		};
 	const f = parseFeatures(rawFeatures);
 	if (!f) {
 		if (level === "BLOCK" || level === "WARN")
@@ -363,6 +379,7 @@ const CompareCell: React.FC<{
 		);
 	}
 	const v = tierVerdict(s1, s2, level, t2Low, t2High);
+	const latched = level === "BLOCK" && s1 == null && s2 == null;
 	const row = (name: string, verdict: string, detail: string) => (
 		<Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
 			<Typography variant="body2" sx={{ color: tokens.colors.text.secondary, minWidth: 168 }}>
@@ -376,14 +393,14 @@ const CompareCell: React.FC<{
 	);
 	return (
 		<Box sx={{ display: "flex", flexDirection: "column", gap: 0.75, minWidth: 340 }}>
-			{row("Tầng 1 · Isolation Forest", v.tier1, `điểm s1 ${fmtVi(s1, 4)}`)}
-			{row("Tầng 2 · LSTM", v.tier2, `điểm bất thường s2 ${fmtVi(s2)}`)}
+			{row("Tầng 1 · Isolation Forest", v.tier1, s1 == null ? "không có điểm mới" : `điểm s1 ${fmtVi(s1, 4)}`)}
+			{row("Tầng 2 · LSTM", v.tier2, s2 == null ? "không có điểm mới" : `điểm bất thường s2 ${fmtVi(s2)}`)}
 			{row("Cascade kết hợp", level, "kết luận cuối")}
 			<Typography variant="body2" sx={{ color: tokens.colors.text.secondary }}>
 				{v.explain}
 			</Typography>
 			{(() => {
-				const r = flagReasons(features, level);
+				const r = flagReasons(features, level, latched);
 				if (r.items.length === 0) return null;
 				const flagged = level === "BLOCK" || level === "WARN";
 				return (
